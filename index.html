@@ -3,118 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#070b13">
-  <title>Nour Mohamed — Portfolio · Coming Soon</title>
-  <meta
-    name="description"
-    content="Nour Mohamed's portfolio — Coming Soon. Interactive 3D showcase featuring Carkaroo's Roo AGV, Smart Checkpoints, Zij, and international awards."
-  >
+  <meta name="theme-color" content="#261e1a">
+  <title>Nour Mohamed</title>
   <link rel="icon" href="./assets/logos/carkaroo.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap"
-    rel="stylesheet"
-  >
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
-  <!-- Layered Studio Backdrop -->
-  <div class="studio-backdrop" aria-hidden="true">
-    <div class="studio-grid"></div>
-    <div class="studio-divider"></div>
-  </div>
+  <!-- Layer 1: Full-Screen Cozy Darkened 3D House Foyer (Zero UI Chrome) -->
+  <div id="house-stage" class="house-stage"></div>
 
-  <!-- Minimal Floating Top Bar -->
-  <header class="top-bar">
-    <div class="brand-lockup">
-      <div class="brand-mark" aria-hidden="true">NM</div>
-      <div class="brand-text">
-        <span class="brand-name">Nour Mohamed</span>
-        <span class="brand-meta">Alexandria, Egypt · STEM Alex</span>
-      </div>
-    </div>
+  <!-- Layer 2: Transparent 3D Overlay for Sky-Dropping 3D COMING SOON + Pixar Little Nour -->
+  <div id="reveal-stage" class="reveal-stage" aria-hidden="true"></div>
 
-    <nav class="top-links" aria-label="Projects and links">
-      <a class="pill-link" href="https://carkaroo.vercel.app" target="_blank" rel="noopener noreferrer">
-        <img src="./assets/logos/carkaroo.svg" alt="">
-        <span>Carkaroo</span>
-      </a>
-      <a class="pill-link" href="https://smartcheckpoints.xyz" target="_blank" rel="noopener noreferrer">
-        <img src="./assets/logos/smartcheckpoints.svg" alt="">
-        <span>Smart Checkpoints</span>
-      </a>
-      <a class="pill-link" href="https://zij.watch" target="_blank" rel="noopener noreferrer">
-        <img src="./assets/logos/zij.svg" alt="">
-        <span>Zij</span>
-      </a>
-      <a class="pill-link hide-sm" href="https://github.com/noureldinGM" target="_blank" rel="noopener noreferrer">
-        <span>GitHub ↗</span>
-      </a>
-    </nav>
-  </header>
-
-  <!-- Monumental Center Coming Soon Typography -->
-  <main class="hero-typography">
-    <div class="hero-kicker">
-      <span class="pulse-dot" aria-hidden="true"></span>
-      <span>PORTFOLIO 2026 · IN PRODUCTION</span>
-    </div>
-    <h1 class="coming-soon-title">COMING SOON</h1>
-    <div class="hero-subline">
-      <span class="tag-left">← 01 PROJECTS · CARKAROO · SMART CHECKPOINTS · ZIJ</span>
-      <span class="sep" aria-hidden="true">/</span>
-      <span class="tag-right">02 HONORS · YSEA · ASREN · UNDP/ISF · NASA →</span>
-    </div>
-  </main>
-
-  <!-- Full-Bleed Interactive 3D Drop Stage -->
-  <div id="stage-canvas" class="stage-canvas" aria-label="Interactive 3D showcase of projects and awards"></div>
-
-  <!-- Hover Tooltip -->
-  <div id="hover-tooltip" class="hover-tooltip" role="tooltip"></div>
-
-  <!-- Click Inspector Card -->
-  <aside id="inspector-card" class="inspector-card" aria-live="polite">
-    <div class="insp-top">
-      <span id="insp-badge" class="insp-badge"></span>
-      <button id="insp-close" class="insp-close" type="button" aria-label="Close details">&times;</button>
-    </div>
-    <h2 id="insp-title" class="insp-title"></h2>
-    <div id="insp-year" class="insp-year"></div>
-    <p id="insp-desc" class="insp-desc"></p>
-    <a id="insp-link" class="insp-link" href="#" target="_blank" rel="noopener noreferrer">
-      <span>Visit Live</span>
-      <span aria-hidden="true">↗</span>
-    </a>
-  </aside>
-
-  <!-- Floating Bottom Control Dock -->
-  <div class="control-dock" role="toolbar" aria-label="3D Stage Controls">
-    <button id="btn-replay" class="dock-btn btn-primary" type="button">
-      <span>↻</span>
-      <span>Drop Again</span>
-    </button>
-
-    <div class="dock-divider" aria-hidden="true"></div>
-
-    <div class="dock-group">
-      <button class="dock-btn is-active" type="button" data-view="overview">Overview</button>
-      <button class="dock-btn" type="button" data-view="projects">Projects</button>
-      <button class="dock-btn" type="button" data-view="awards">Awards</button>
-    </div>
-
-    <div class="dock-divider hide-sm" aria-hidden="true"></div>
-    <span class="dock-hint">Drag to orbit · Click any 3D piece</span>
-  </div>
-
-  <!-- Zero-Build Vendored Three.js + Modular Portfolio Scripts -->
+  <!-- Vendored Offline Three.js + Modular Components -->
   <script src="./vendor/three.min.js" defer></script>
-  <script src="./js/data/showcaseData.js" defer></script>
+  <script src="./js/audio/foleyAudio.js" defer></script>
   <script src="./js/models/carkarooModels.js" defer></script>
-  <script src="./js/models/logoModels.js" defer></script>
-  <script src="./js/models/awardModels.js" defer></script>
-  <script src="./js/physics/dropPhysics.js" defer></script>
+  <script src="./js/components/houseEnvironment.js" defer></script>
+  <script src="./js/components/wallSprayedLogos.js" defer></script>
+  <script src="./js/components/wallAwards.js" defer></script>
+  <script src="./js/components/houseDoor.js" defer></script>
+  <script src="./js/components/floorRooActor.js" defer></script>
+  <script src="./js/components/comingSoon3D.js" defer></script>
+  <script src="./js/components/nourCharacter.js" defer></script>
   <script src="./js/main.js" defer></script>
 </body>
 </html>
