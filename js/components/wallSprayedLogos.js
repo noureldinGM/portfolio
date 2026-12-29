@@ -103,9 +103,10 @@
     const W = 768;
     const H = 768;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = 1280;
+    c.height = 1280;
     const ctx = c.getContext("2d");
+    ctx.scale(1280 / W, 1280 / H);
     const rng = makeRng(42026);
 
     const S = 1.72;
@@ -211,7 +212,7 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 2;
+    tex.anisotropy = 8;
     return tex;
   }
 
@@ -222,9 +223,10 @@
     const W = 768;
     const H = 768;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = 1280;
+    c.height = 1280;
     const ctx = c.getContext("2d");
+    ctx.scale(1280 / W, 1280 / H);
     const rng = makeRng(88412);
 
     const S = 5.95;
@@ -319,7 +321,7 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 2;
+    tex.anisotropy = 8;
     return tex;
   }
 
@@ -332,9 +334,10 @@
     const W = 1024;
     const H = 416;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = 1536;
+    c.height = 624;
     const ctx = c.getContext("2d");
+    ctx.scale(1.5, 1.5);
     const rng = makeRng(61904);
 
     const sx = (x) => x * 0.8;
@@ -510,7 +513,7 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 2;
+    tex.anisotropy = 8;
     return tex;
   }
 

@@ -59,9 +59,10 @@
 
   function makePcbTexture(bgHex, traceHex, labelText, subText, padsCount = 8) {
     const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 256;
+    c.width = 512;
+    c.height = 512;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
     ctx.fillStyle = bgHex;
     ctx.fillRect(0, 0, 256, 256);
 
@@ -119,15 +120,16 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
 
   function makeRfShieldTexture() {
     const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 256;
+    c.width = 512;
+    c.height = 512;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
     const g = ctx.createLinearGradient(0, 0, 256, 256);
     g.addColorStop(0, "#d7e0ea");
     g.addColorStop(0.5, "#f1f6fb");
@@ -148,14 +150,16 @@
     ctx.fillText("2.4G / 5G Wi-Fi", 128, 186);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 8;
     return tex;
   }
 
   function makeInductorTexture() {
     const c = document.createElement("canvas");
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
     ctx.fillStyle = "#161922";
     ctx.fillRect(0, 0, 128, 128);
     ctx.strokeStyle = "#334155";
@@ -170,14 +174,16 @@
     ctx.fillText("330", 64, 66);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 8;
     return tex;
   }
 
   function makeBreadboardTexture() {
     const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 160;
+    c.width = 512;
+    c.height = 320;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 256, 160);
     ctx.fillStyle = "#dc2626";
@@ -198,6 +204,7 @@
     }
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 8;
     return tex;
   }
 

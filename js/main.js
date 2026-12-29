@@ -77,10 +77,10 @@
       else if (motionMQ.addListener) motionMQ.addListener(onMotionChange);
     }
 
-    // Adaptive DPR: crisp 2.0 on phones, 1.5 on desktop; auto-lowers if FPS stays low!
+    // Adaptive DPR: razor-sharp up to 2.0 on both desktop & phones; auto-lowers if FPS stays low!
     function computeIdealDpr() {
       const raw = global.devicePixelRatio || 1;
-      return global.innerWidth < 768 ? Math.min(raw, 2.0) : Math.min(raw, 1.5);
+      return Math.min(raw, 2.0);
     }
     let currentDpr = computeIdealDpr();
     let dprCeiling = currentDpr;
@@ -127,8 +127,8 @@
     const sunKey = new THREE.DirectionalLight(col(0xffe7c2), 1.15);
     sunKey.position.set(-5.2, 8.0, 8.4);
     sunKey.castShadow = true;
-    sunKey.shadow.mapSize.width = 512;
-    sunKey.shadow.mapSize.height = 512;
+    sunKey.shadow.mapSize.width = 1024;
+    sunKey.shadow.mapSize.height = 1024;
     sunKey.shadow.camera.near = 1;
     sunKey.shadow.camera.far = 24;
     sunKey.shadow.camera.left = -7.8;
@@ -269,8 +269,8 @@
     const toyKey = new THREE.DirectionalLight(col(0xfff5e4), 1.40);
     toyKey.position.set(4.2, 7.6, 6.8);
     toyKey.castShadow = true;
-    toyKey.shadow.mapSize.width = 512;
-    toyKey.shadow.mapSize.height = 512;
+    toyKey.shadow.mapSize.width = 1024;
+    toyKey.shadow.mapSize.height = 1024;
     toyKey.shadow.camera.left = -5.5;
     toyKey.shadow.camera.right = 5.5;
     toyKey.shadow.camera.top = 4.5;
@@ -297,6 +297,25 @@
     const nourHitProxy = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.95, 0.9), hitMat);
     nourHitProxy.position.y = 0.95;
     stageNour.root.add(nourHitProxy);
+
+    // Boost anisotropic filtering to GPU max (up to 16x) across every textured surface in both scenes!
+    function upgradeSceneAnisotropy(scene, renderer) {
+      const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8);
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          ["map", "bumpMap", "emissiveMap", "roughnessMap"].forEach((slot) => {
+            if (m[slot] && m[slot].isTexture) {
+              m[slot].anisotropy = Math.max(m[slot].anisotropy || 1, maxAniso);
+              m[slot].needsUpdate = true;
+            }
+          });
+        });
+      });
+    }
+    upgradeSceneAnisotropy(houseScene, houseRenderer);
+    upgradeSceneAnisotropy(revealScene, revealRenderer);
 
     let sequenceMode = "idle"; // "idle" | "door_peek" | "reveal"
     function activeChar() {

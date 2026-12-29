@@ -124,14 +124,15 @@
     return geo;
   }
 
-  // ---- Crisp Spider-Man Pajama Hoodie Chest Texture ----
+  // ---- Crisp Spider-Man Pajama Hoodie Chest Texture (1024x1024) ----
   function makeSpideyChestTexture() {
     const W = 512;
     const H = 512;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = W * 2;
+    c.height = H * 2;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
 
     ctx.fillStyle = "#d1262e";
     ctx.fillRect(0, 0, W, H);
@@ -202,21 +203,23 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 8;
     return tex;
   }
 
-  // ---- Dynamic Canvas2D Facial Expressions System (512x512 Transparent Decal) ----
+  // ---- Dynamic Canvas2D Facial Expressions System (1024x1024 Retina Transparent Decal) ----
   function createFaceExpressionController() {
     const W = 512;
     const H = 512;
     const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = W * 2;
+    canvas.height = H * 2;
     const ctx = canvas.getContext("2d");
+    ctx.scale(2, 2);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.encoding = THREE.sRGBEncoding;
-    texture.anisotropy = 4;
+    texture.anisotropy = 8;
 
     const EXPRESSIONS = [
       "scared",

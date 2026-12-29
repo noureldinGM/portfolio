@@ -20,9 +20,10 @@
     const W = 820;
     const H = 1060;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = W * 2;
+    c.height = H * 2;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
 
     // Warm ivory official certificate stock
     ctx.fillStyle = "#faf7f0";
@@ -161,7 +162,7 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
 
@@ -289,9 +290,10 @@
     const W = 1280;
     const H = 610;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = 2048;
+    c.height = 976;
     const ctx = c.getContext("2d");
+    ctx.scale(2048 / W, 976 / H);
 
     // Deep cosmic royal-indigo starfield background matching Photo 1
     const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -459,7 +461,7 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
 
@@ -532,9 +534,10 @@
     const W = 512;
     const H = 640;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = W * 2;
+    c.height = H * 2;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
 
     ctx.clearRect(0, 0, W, H);
 
@@ -587,15 +590,16 @@
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
 
   function makeAsrenBasePlaque() {
     const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 128;
+    c.width = 1024;
+    c.height = 256;
     const ctx = c.getContext("2d");
+    ctx.scale(2, 2);
     const g = ctx.createLinearGradient(0, 0, 512, 128);
     g.addColorStop(0, "#cbd5e1");
     g.addColorStop(0.5, "#f8fafc");
@@ -614,6 +618,7 @@
     ctx.fillText("SMART CHECKPOINTS · 2026", 256, 96);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 8;
     return tex;
   }
 
@@ -723,11 +728,12 @@
     medalDisc.castShadow = true;
     medalGroup.add(medalDisc);
 
-    // Crisp embossed "2ND" silver medallion face
+    // Crisp embossed "2ND" silver medallion face (512x512)
     const mc = document.createElement("canvas");
-    mc.width = 256;
-    mc.height = 256;
+    mc.width = 512;
+    mc.height = 512;
     const mctx = mc.getContext("2d");
+    mctx.scale(2, 2);
     const mg = mctx.createRadialGradient(128, 108, 12, 128, 128, 128);
     mg.addColorStop(0, "#f8fafc");
     mg.addColorStop(1, "#94a3b8");
@@ -748,6 +754,7 @@
     mctx.fillText("e-AGE26", 128, 178);
     const medalTex = new THREE.CanvasTexture(mc);
     medalTex.encoding = THREE.sRGBEncoding;
+    medalTex.anisotropy = 8;
 
     const medalFace = new THREE.Mesh(
       new THREE.CircleGeometry(0.155 * scale, 32),

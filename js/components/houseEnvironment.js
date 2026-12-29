@@ -55,10 +55,9 @@
     ctx.fillStyle = aoVert;
     ctx.fillRect(0, 0, W, H);
 
-    // Compute scalar field once on a high-res 1536x768 grid, then normalize line
-    // thickness by true local gradient magnitude -> silky continuous lines with zero Moiré!
-    const fw = 1536;
-    const fh = 768;
+    // Compute scalar field natively at full 2048x1024 resolution (zero upscaling blur!)
+    const fw = W;
+    const fh = H;
     const field = new Float32Array(fw * fh);
     const invW = 6.2 / fw;
     const invH = 3.0 / fh;
@@ -108,7 +107,7 @@
 
         const bandIdx = Math.abs(Math.round(scaled));
         const isMajor = bandIdx % 4 === 0;
-        const halfWidth = isMajor ? 1.55 : 0.95;
+        const halfWidth = isMajor ? 1.95 : 1.18;
 
         const idx = (row + x) * 4;
         let bumpVal = 126;
@@ -146,17 +145,17 @@
 
     const colorTex = new THREE.CanvasTexture(c);
     colorTex.encoding = THREE.sRGBEncoding;
-    colorTex.anisotropy = 4;
+    colorTex.anisotropy = 8;
 
     const bumpTex = new THREE.CanvasTexture(bumpOff);
-    bumpTex.anisotropy = 4;
+    bumpTex.anisotropy = 8;
     return { colorTex, bumpTex };
   }
 
-  // Deep smoked walnut plank floor (crisp 512x512 repeating tile)
+  // Deep smoked walnut plank floor (ultra-crisp 1024x1024 repeating tile)
   function makeOakFloorTextures() {
-    const W = 512;
-    const H = 512;
+    const W = 1024;
+    const H = 1024;
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
@@ -173,33 +172,60 @@
     const plankH = H / rows;
     const palette = ["#593a24", "#4f331f", "#634229", "#482e1c", "#5b3c25"];
 
+    let seed = 41091;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
     for (let r = 0; r < rows; r++) {
       const y0 = r * plankH;
-      const splitX = ((r * 197 + 90) % 340) + 80;
+      const splitX = ((r * 394 + 180) % 680) + 160;
 
       ctx.fillStyle = palette[r % palette.length];
       ctx.fillRect(0, y0, splitX, plankH);
       ctx.fillStyle = palette[(r + 2) % palette.length];
       ctx.fillRect(splitX, y0, W - splitX, plankH);
 
-      for (let g = 0; g < 7; g++) {
-        const gy = y0 + 5 + g * ((plankH - 10) / 6);
-        const dark = g % 2 === 0;
-        ctx.strokeStyle = dark ? "rgba(24, 12, 5, 0.24)" : "rgba(216, 166, 112, 0.08)";
-        ctx.lineWidth = 1.5;
+      // Subtle beveled top sheen & bottom shadow inside each plank
+      const pGrad = ctx.createLinearGradient(0, y0, 0, y0 + plankH);
+      pGrad.addColorStop(0.0, "rgba(255, 224, 182, 0.06)");
+      pGrad.addColorStop(0.14, "rgba(255, 224, 182, 0)");
+      pGrad.addColorStop(0.88, "rgba(18, 9, 4, 0)");
+      pGrad.addColorStop(1.0, "rgba(14, 7, 3, 0.24)");
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(0, y0, W, plankH);
+
+      // 22 fine walnut grain lines per plank + matching bump fibers
+      for (let g = 0; g < 22; g++) {
+        const gy = y0 + 5 + g * ((plankH - 10) / 21) + (rng() - 0.5) * 2.5;
+        const dark = g % 3 !== 1;
+        ctx.strokeStyle = dark
+          ? `rgba(22, 10, 4, ${(0.12 + rng() * 0.16).toFixed(2)})`
+          : `rgba(224, 174, 120, ${(0.05 + rng() * 0.06).toFixed(2)})`;
+        ctx.lineWidth = 0.8 + rng() * 1.4;
         ctx.beginPath();
         ctx.moveTo(0, gy);
-        ctx.bezierCurveTo(170, gy + (dark ? 3 : -3), 340, gy + (dark ? -3 : 3), W, gy);
+        ctx.bezierCurveTo(340, gy + (dark ? 4 : -4), 680, gy + (dark ? -4 : 4), W, gy);
         ctx.stroke();
+
+        if (g % 2 === 0) {
+          bctx.strokeStyle = dark ? "rgba(70,70,70,0.28)" : "rgba(168,168,168,0.18)";
+          bctx.lineWidth = 1.2;
+          bctx.beginPath();
+          bctx.moveTo(0, gy);
+          bctx.bezierCurveTo(340, gy + (dark ? 4 : -4), 680, gy + (dark ? -4 : 4), W, gy);
+          bctx.stroke();
+        }
       }
 
-      ctx.fillStyle = "rgba(16, 9, 4, 0.58)";
-      ctx.fillRect(0, y0 + plankH - 2, W, 2);
-      ctx.fillRect(splitX, y0, 2, plankH);
+      ctx.fillStyle = "rgba(14, 7, 3, 0.65)";
+      ctx.fillRect(0, y0 + plankH - 3, W, 3);
+      ctx.fillRect(splitX, y0, 3, plankH);
 
-      bctx.fillStyle = "#141414";
-      bctx.fillRect(0, y0 + plankH - 3, W, 3);
-      bctx.fillRect(splitX, y0, 3, plankH);
+      bctx.fillStyle = "#121212";
+      bctx.fillRect(0, y0 + plankH - 4, W, 4);
+      bctx.fillRect(splitX, y0, 4, plankH);
     }
 
     const colorTex = new THREE.CanvasTexture(c);
@@ -207,22 +233,24 @@
     colorTex.wrapS = THREE.RepeatWrapping;
     colorTex.wrapT = THREE.RepeatWrapping;
     colorTex.repeat.set(6.5, 4.5);
-    colorTex.anisotropy = 4;
+    colorTex.anisotropy = 8;
 
     const bumpTex = new THREE.CanvasTexture(b);
     bumpTex.wrapS = THREE.RepeatWrapping;
     bumpTex.wrapT = THREE.RepeatWrapping;
     bumpTex.repeat.set(6.5, 4.5);
+    bumpTex.anisotropy = 8;
 
     return { colorTex, bumpTex };
   }
 
-  // Soft warm amber-ivory gradient texture for the Craftsman porch lantern glass
+  // Soft warm amber-ivory gradient texture for the Craftsman porch lantern glass (512x512)
   function makeLanternGlassTexture() {
     const c = document.createElement("canvas");
-    c.width = 128;
-    c.height = 128;
+    c.width = 512;
+    c.height = 512;
     const ctx = c.getContext("2d");
+    ctx.scale(4, 4);
     const g = ctx.createRadialGradient(64, 62, 10, 64, 64, 72);
     g.addColorStop(0.0, "#fffbe8");
     g.addColorStop(0.45, "#ffd98c");
@@ -232,6 +260,7 @@
     ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 8;
     return tex;
   }
 
