@@ -11,8 +11,8 @@
   const col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 
   function makeTimberTextures(tintA, tintB, grainAlpha) {
-    const W = 1024;
-    const H = 1024;
+    const W = 2048;
+    const H = 2048;
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
@@ -35,12 +35,12 @@
     bctx.fillStyle = "#888888";
     bctx.fillRect(0, 0, W, H);
 
-    // Subtle wide organic heartwood bands (avoids repeating ribbed-cardboard stripes!)
-    for (let k = 0; k < 18; k++) {
-      const bx = (k / 18) * W;
-      const bw = W / 14;
+    // Subtle wide organic heartwood bands (zero ribbed-cardboard stripes!)
+    for (let k = 0; k < 20; k++) {
+      const bx = (k / 20) * W;
+      const bw = W / 16;
       const bg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-      const tone = k % 2 === 0 ? "rgba(22, 10, 4, 0.08)" : "rgba(235, 185, 130, 0.05)";
+      const tone = k % 2 === 0 ? "rgba(22, 10, 4, 0.06)" : "rgba(235, 185, 130, 0.04)";
       bg.addColorStop(0, "rgba(0,0,0,0)");
       bg.addColorStop(0.5, tone);
       bg.addColorStop(1, "rgba(0,0,0,0)");
@@ -48,31 +48,31 @@
       ctx.fillRect(bx, 0, bw, H);
     }
 
-    // 440 ultra-fine natural walnut grain fibers & cathedral wave curves
+    // 720 ultra-fine natural walnut grain fibers & cathedral wave curves
     let seed = 13371;
     const rng = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 4294967296;
     };
 
-    for (let i = 0; i < 440; i++) {
+    for (let i = 0; i < 720; i++) {
       const x = rng() * W;
       const dark = i % 3 !== 1;
-      const wave1 = (rng() - 0.5) * 26;
-      const wave2 = (rng() - 0.5) * 26;
-      const a = grainAlpha * (0.28 + rng() * 0.55);
+      const wave1 = (rng() - 0.5) * 44;
+      const wave2 = (rng() - 0.5) * 44;
+      const a = grainAlpha * (0.24 + rng() * 0.50);
       ctx.strokeStyle = dark
         ? `rgba(26, 12, 5, ${a.toFixed(3)})`
-        : `rgba(236, 188, 138, ${(a * 0.36).toFixed(3)})`;
-      ctx.lineWidth = 0.65 + rng() * 1.45;
+        : `rgba(236, 188, 138, ${(a * 0.34).toFixed(3)})`;
+      ctx.lineWidth = 0.8 + rng() * 1.8;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.bezierCurveTo(x + wave1, H * 0.33, x + wave2, H * 0.66, x + (wave1 + wave2) * 0.25, H);
       ctx.stroke();
 
       if (i % 2 === 0) {
-        bctx.strokeStyle = dark ? "rgba(56,56,56,0.34)" : "rgba(182,182,182,0.22)";
-        bctx.lineWidth = 1.1;
+        bctx.strokeStyle = dark ? "rgba(56,56,56,0.32)" : "rgba(182,182,182,0.20)";
+        bctx.lineWidth = 1.4;
         bctx.beginPath();
         bctx.moveTo(x, 0);
         bctx.bezierCurveTo(x + wave1, H * 0.33, x + wave2, H * 0.66, x + (wave1 + wave2) * 0.25, H);
@@ -81,18 +81,18 @@
     }
 
     // Delicate fine walnut pores (micro short dashes) for realistic close-up timber craft
-    ctx.fillStyle = "rgba(22, 10, 4, 0.14)";
-    for (let p = 0; p < 1600; p++) {
+    ctx.fillStyle = "rgba(22, 10, 4, 0.13)";
+    for (let p = 0; p < 3600; p++) {
       const px = rng() * W;
       const py = rng() * H;
-      ctx.fillRect(px, py, 1.1, 4 + rng() * 10);
+      ctx.fillRect(px, py, 1.4, 6 + rng() * 16);
     }
 
     const colorTex = new THREE.CanvasTexture(c);
     colorTex.encoding = THREE.sRGBEncoding;
-    colorTex.anisotropy = 8;
+    colorTex.anisotropy = 16;
     const bumpTex = new THREE.CanvasTexture(b);
-    bumpTex.anisotropy = 8;
+    bumpTex.anisotropy = 16;
     return { colorTex, bumpTex };
   }
 
@@ -172,14 +172,15 @@
     return tex;
   }
 
-  // Handcrafted hanging wooden door sign reading "KNOCK KNOCK" (1024x384 razor-sharp!)
+  // Handcrafted hanging wooden door sign reading "KNOCK KNOCK" (1536x512 razor-sharp!)
   function makeHangingSignTexture() {
     const W = 1024;
     const H = 384;
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
+    c.width = 1536;
+    c.height = 576;
     const ctx = c.getContext("2d");
+    ctx.scale(1.5, 1.5);
 
     // Deep warm espresso-walnut board with fine horizontal timber grain
     const g = ctx.createLinearGradient(0, 0, W, H);
@@ -415,15 +416,14 @@
     hingePivot.add(mainSlab);
 
     // Clean raised beveled molding frames + inset shadow panels on front face (strictly layered in +Z!)
-    //   Layer A: mainSlab front = 0.120
-    //   Layer B: recessed panel backing = 0.128 (distinct z, zero coplanar z-fighting!)
-    //   Layer C: crisp beveled trim border = 0.145
+    // True carpentry stiles & rails: left & right outer stiles are 0.25 wide so the brass lock plate
+    // sits 100% centered on the flat right lock stile with ZERO overlap with the right panel frame!
     [
-      { x: leafCenter - 0.40, y: 1.02, w: 0.60, h: 1.24 },
-      { x: leafCenter + 0.40, y: 1.02, w: 0.60, h: 1.24 },
+      { x: leafCenter - 0.37, y: 0.94, w: 0.52, h: 1.18 },
+      { x: leafCenter + 0.37, y: 0.94, w: 0.52, h: 1.18 },
     ].forEach((p) => {
-      const mThick = 0.055;
-      const mDepth = 0.032;
+      const mThick = 0.046;
+      const mDepth = 0.030;
       const mZ = doorT + mDepth / 2;
 
       // 4 crisp mitered frame trim bars around the recessed panel
@@ -451,7 +451,8 @@
     });
 
     // ---- 3. UPPER CRAFTSMAN WARM-LIT AMBER FROSTED GLASS WINDOW ----
-    const winW = 1.26;
+    // Outer surround spans exact same x = 0.25..1.61 as the two lower recessed panels!
+    const winW = 1.24;
     const winH = 0.68;
     const winY = 2.58;
     const winFrameDepth = 0.042;
@@ -533,13 +534,13 @@
     // Exact endpoint-to-endpoint taut twine V-cords from the single central knot to both brass eyelets
     const cordApex = new THREE.Vector3(0, -0.022, 0.004);
     const upAxis = new THREE.Vector3(0, 1, 0);
-    const boardY = -0.335;
-    const boardH = 0.30;
-    const boardW = 0.86;
+    const boardY = -0.31;
+    const boardH = 0.285;
+    const boardW = 0.84;
     const boardZ = 0.022; // Sits cleanly proud of the panel molding with zero overlap!
     const eyeletY = boardY + boardH / 2 + 0.004;
 
-    [-0.27, 0.27].forEach((ex) => {
+    [-0.26, 0.26].forEach((ex) => {
       const eyeletPos = new THREE.Vector3(ex, eyeletY, boardZ);
 
       // Small forged brass screw-eye ring on the top edge of the wooden plaque
@@ -578,43 +579,46 @@
     signPivot.add(signBoard);
 
     // Escutcheon lock plate + deadbolt cylinder + keyhole + brass lever handle
-    const handleX = doorW - 0.17;
-    const handleY = 1.48;
-    const plateZ = doorT + 0.014;
+    // Centered cleanly on the solid 0.25-wide right lock stile (x = 1.606..1.855 -> center 1.732)
+    // with generous flat wood margin on BOTH sides and ZERO overlap with panel molding!
+    const handleX = doorW - 0.128;
+    const handleY = 1.44;
+    const plateZ = doorT + 0.011;
 
-    const escutcheon = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.022), brassMat);
-    escutcheon.position.set(handleX, handleY + 0.04, plateZ);
+    const escutcheon = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.36, 0.020), brassMat);
+    escutcheon.position.set(handleX, handleY + 0.03, plateZ);
+    escutcheon.castShadow = true;
     hingePivot.add(escutcheon);
 
-    const deadbolt = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.03, 24), brassMat);
+    const deadbolt = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.031, 0.026, 24), brassMat);
     deadbolt.rotation.x = Math.PI / 2;
-    deadbolt.position.set(handleX, handleY + 0.17, plateZ + 0.015);
+    deadbolt.position.set(handleX, handleY + 0.145, plateZ + 0.013);
     hingePivot.add(deadbolt);
 
-    const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.03, 0.01), darkBrassMat);
-    keyhole.position.set(handleX, handleY + 0.17, plateZ + 0.031);
+    const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.010), darkBrassMat);
+    keyhole.position.set(handleX, handleY + 0.145, plateZ + 0.027);
     hingePivot.add(keyhole);
 
     const handlePivot = new THREE.Group();
-    handlePivot.position.set(handleX, handleY - 0.02, plateZ + 0.012);
+    handlePivot.position.set(handleX, handleY - 0.025, plateZ + 0.011);
     hingePivot.add(handlePivot);
 
-    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.026, 24), brassMat);
+    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.039, 0.024, 24), brassMat);
     rosette.rotation.x = Math.PI / 2;
     handlePivot.add(rosette);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.023, 0.088, 18), brassMat);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.021, 0.082, 18), brassMat);
     neck.rotation.x = Math.PI / 2;
-    neck.position.z = 0.044;
+    neck.position.z = 0.041;
     handlePivot.add(neck);
 
-    const leverBar = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.032, 0.026), brassMat);
-    leverBar.position.set(-0.085, 0, 0.088);
+    const leverBar = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.028, 0.022), brassMat);
+    leverBar.position.set(-0.075, 0, 0.082);
     leverBar.castShadow = true;
     handlePivot.add(leverBar);
 
-    const leverTip = new THREE.Mesh(new THREE.SphereGeometry(0.019, 16, 14), brassMat);
-    leverTip.position.set(-0.185, 0, 0.088);
+    const leverTip = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 14), brassMat);
+    leverTip.position.set(-0.165, 0, 0.082);
     handlePivot.add(leverTip);
 
     // ---- 5. TACTILE LOCKED RATTLE, IDLE NUDGE & SPRING-DRIVEN DOOR SWING ----

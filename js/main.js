@@ -77,10 +77,11 @@
       else if (motionMQ.addListener) motionMQ.addListener(onMotionChange);
     }
 
-    // Adaptive DPR: razor-sharp up to 2.0 on both desktop & phones; auto-lowers if FPS stays low!
+    // Adaptive DPR: supersampled 1.5x minimum on 1x desktop screens, up to 2.0x on HiDPI/phones;
+    // auto-lowers smoothly if FPS stays below 34!
     function computeIdealDpr() {
       const raw = global.devicePixelRatio || 1;
-      return Math.min(raw, 2.0);
+      return global.innerWidth < 768 ? Math.min(raw, 2.0) : Math.min(Math.max(raw, 1.5), 2.0);
     }
     let currentDpr = computeIdealDpr();
     let dprCeiling = currentDpr;
@@ -112,7 +113,7 @@
     const houseCam = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 60);
     houseRenderer.setPixelRatio(currentDpr);
     houseRenderer.shadowMap.enabled = true;
-    houseRenderer.shadowMap.type = THREE.PCFShadowMap;
+    houseRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
     houseRenderer.shadowMap.autoUpdate = false;
     houseRenderer.shadowMap.needsUpdate = true;
     houseRenderer.outputEncoding = THREE.sRGBEncoding;
@@ -127,15 +128,15 @@
     const sunKey = new THREE.DirectionalLight(col(0xffe7c2), 1.15);
     sunKey.position.set(-5.2, 8.0, 8.4);
     sunKey.castShadow = true;
-    sunKey.shadow.mapSize.width = 1024;
-    sunKey.shadow.mapSize.height = 1024;
+    sunKey.shadow.mapSize.width = 2048;
+    sunKey.shadow.mapSize.height = 2048;
     sunKey.shadow.camera.near = 1;
     sunKey.shadow.camera.far = 24;
-    sunKey.shadow.camera.left = -7.8;
-    sunKey.shadow.camera.right = 7.8;
-    sunKey.shadow.camera.top = 6.0;
-    sunKey.shadow.camera.bottom = -1.2;
-    sunKey.shadow.bias = -0.0008;
+    sunKey.shadow.camera.left = -6.8;
+    sunKey.shadow.camera.right = 6.8;
+    sunKey.shadow.camera.top = 5.4;
+    sunKey.shadow.camera.bottom = -0.8;
+    sunKey.shadow.bias = -0.0005;
     houseScene.add(sunKey);
 
     const coolFill = new THREE.DirectionalLight(col(0x8fd6e8), 0.36);

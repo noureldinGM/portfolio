@@ -103,10 +103,10 @@
     const W = 768;
     const H = 768;
     const c = document.createElement("canvas");
-    c.width = 1280;
-    c.height = 1280;
+    c.width = 1536;
+    c.height = 1536;
     const ctx = c.getContext("2d");
-    ctx.scale(1280 / W, 1280 / H);
+    ctx.scale(2, 2);
     const rng = makeRng(42026);
 
     const S = 1.72;
@@ -223,10 +223,10 @@
     const W = 768;
     const H = 768;
     const c = document.createElement("canvas");
-    c.width = 1280;
-    c.height = 1280;
+    c.width = 1536;
+    c.height = 1536;
     const ctx = c.getContext("2d");
-    ctx.scale(1280 / W, 1280 / H);
+    ctx.scale(2, 2);
     const rng = makeRng(88412);
 
     const S = 5.95;
@@ -334,10 +334,10 @@
     const W = 1024;
     const H = 416;
     const c = document.createElement("canvas");
-    c.width = 1536;
-    c.height = 624;
+    c.width = 2048;
+    c.height = 832;
     const ctx = c.getContext("2d");
-    ctx.scale(1.5, 1.5);
+    ctx.scale(2, 2);
     const rng = makeRng(61904);
 
     const sx = (x) => x * 0.8;

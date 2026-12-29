@@ -10,152 +10,130 @@
 
   const col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 
-  function topoField(nx, ny) {
-    const wx =
-      nx +
-      0.3 * Math.sin(ny * 3.0 + 0.7) +
-      0.17 * Math.cos(nx * 2.3 - ny * 2.1 + 1.3);
-    const wy =
-      ny +
-      0.3 * Math.cos(nx * 2.8 - 0.5) +
-      0.17 * Math.sin(nx * 2.1 + ny * 2.6 + 0.4);
+  // Infinite-resolution GPU procedural topographic plaster wall material!
+  // Evaluated per-pixel in GLSL with analytical screen-space anti-aliasing (fwidth),
+  // so contour lines stay 100% vector-razor-sharp even when zoomed right into an award!
+  function createTopographicWallMaterial(wallWidth, wallHeight) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.86,
+      metalness: 0.04,
+    });
+    mat.extensions = { derivatives: true };
 
-    let v = 0;
-    v += 0.44 * Math.sin(wx * 3.5 + Math.cos(wy * 2.7) * 1.35);
-    v += 0.3 * Math.cos(wy * 4.1 - Math.sin(wx * 3.2) * 1.25);
-    v += 0.16 * Math.sin((wx + wy) * 5.0 + 0.9);
-    v += 0.1 * Math.cos((wx - wy) * 6.2 - 0.6);
-    return v;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWallSize = { value: new THREE.Vector2(wallWidth, wallHeight) };
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+varying vec2 vWallUv;`
+        )
+        .replace(
+          "#include <uv_vertex>",
+          `#include <uv_vertex>
+vWallUv = uv;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+varying vec2 vWallUv;
+uniform vec2 uWallSize;
+
+float wallTopoField(vec2 p) {
+  float nx = p.x;
+  float ny = p.y;
+  float wx = nx + 0.30 * sin(ny * 3.0 + 0.7) + 0.17 * cos(nx * 2.3 - ny * 2.1 + 1.3);
+  float wy = ny + 0.30 * cos(nx * 2.8 - 0.5) + 0.17 * sin(nx * 2.1 + ny * 2.6 + 0.4);
+  float v = 0.0;
+  v += 0.44 * sin(wx * 3.5 + cos(wy * 2.7) * 1.35);
+  v += 0.30 * cos(wy * 4.1 - sin(wx * 3.2) * 1.25);
+  v += 0.16 * sin((wx + wy) * 5.0 + 0.9);
+  v += 0.10 * cos((wx - wy) * 6.2 - 0.6);
+  return v;
+}
+
+float wallPlasterHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+vec3 wallSrgbToLinear(vec3 c) {
+  return pow(max(c, vec3(0.0)), vec3(2.2));
+}`
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+{
+  float u = clamp(vWallUv.x, 0.0, 1.0);
+  float v = clamp(1.0 - vWallUv.y, 0.0, 1.0);
+
+  // Diagonal terracotta-cocoa -> deep coastal spruce-teal wall gradient
+  float gT = clamp((u + v * 0.22) / 1.0484, 0.0, 1.0);
+  vec3 c0 = vec3(0.2745, 0.1882, 0.1608); // #463029
+  vec3 c1 = vec3(0.2431, 0.2000, 0.1725); // #3e332c
+  vec3 c2 = vec3(0.1373, 0.2275, 0.2431); // #233a3e
+  vec3 c3 = vec3(0.0980, 0.2039, 0.2314); // #19343b
+
+  vec3 baseSrgb = mix(c0, c1, smoothstep(0.0, 0.38, gT));
+  baseSrgb = mix(baseSrgb, c2, smoothstep(0.38, 0.66, gT));
+  baseSrgb = mix(baseSrgb, c3, smoothstep(0.66, 1.0, gT));
+
+  // Subtle top & bottom architectural vignette
+  float topAo = (1.0 - clamp(v / 0.24, 0.0, 1.0)) * 0.36;
+  float botAo = clamp((v - 0.84) / 0.16, 0.0, 1.0) * 0.30;
+  baseSrgb = mix(baseSrgb, vec3(0.039, 0.031, 0.031), clamp(topAo + botAo, 0.0, 0.45));
+
+  // Tactile fine matte Venetian plaster micro-grain (crisp at close-up zoom)
+  vec2 worldPos = vec2(u, v) * uWallSize;
+  float grit = (wallPlasterHash(floor(worldPos * 140.0)) - 0.5) * 0.016;
+  baseSrgb += vec3(grit);
+
+  // Per-pixel exact gradient-normalized topographic contour lines (infinite resolution!)
+  float bands = 11.5;
+  float scaled = wallTopoField(vec2(u * 6.2, v * 3.0)) * bands;
+  float nearest = floor(scaled + 0.5);
+  float frac = abs(scaled - nearest);
+  float bandIdx = abs(nearest);
+  bool isMajor = mod(bandIdx, 4.0) < 0.5;
+
+  // Screen-space derivatives give exact 1-pixel anti-aliasing at EVERY zoom level!
+  float dScaled = max(0.00015, length(vec2(dFdx(scaled), dFdy(scaled))));
+  float pxDist = frac / dScaled;
+
+  // World-space physical groove width (~2.1cm major / ~1.25cm minor) with 0.85px minimum floor
+  float worldPerPx = max(0.0001, length(vec2(dFdx(worldPos.x), dFdy(worldPos.y))) * 0.7071);
+  float targetPxHalf = max(isMajor ? 1.15 : 0.78, (isMajor ? 0.020 : 0.012) / worldPerPx);
+  float aa = 0.85;
+  float lineCov = 1.0 - smoothstep(targetPxHalf - aa, targetPxHalf + aa, pxDist);
+
+  // Crisp subtle dark engraved inner shadow edge alongside each contour for tactile relief
+  float grooveCov = 1.0 - smoothstep(targetPxHalf + 0.5, targetPxHalf + 2.2, pxDist);
+  baseSrgb *= (1.0 - (grooveCov - lineCov) * (isMajor ? 0.14 : 0.08));
+
+  vec3 leftCol = isMajor ? vec3(0.886, 0.518, 0.361) : vec3(0.729, 0.439, 0.314);
+  vec3 rightCol = isMajor ? vec3(0.235, 0.776, 0.808) : vec3(0.180, 0.627, 0.667);
+  vec3 lineCol = mix(leftCol, rightCol, u);
+  float lineAlpha = lineCov * (isMajor ? 0.54 : 0.31);
+
+  vec3 finalSrgb = mix(baseSrgb, lineCol, lineAlpha);
+  diffuseColor.rgb *= wallSrgbToLinear(finalSrgb);
+}`
+        );
+    };
+
+    return mat;
   }
 
-  // Ultra-crisp 2048x1024 gradient-normalized topographic plaster wall + bump map
-  function makeTopographicWallTextures() {
-    const W = 2048;
-    const H = 1024;
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    const ctx = c.getContext("2d");
-
-    // Rich darkened terracotta-cocoa (left) -> deep coastal spruce-teal (right)
-    const baseGrad = ctx.createLinearGradient(0, 0, W, H * 0.22);
-    baseGrad.addColorStop(0.0, "#463029");
-    baseGrad.addColorStop(0.38, "#3e332c");
-    baseGrad.addColorStop(0.66, "#233a3e");
-    baseGrad.addColorStop(1.0, "#19343b");
-    ctx.fillStyle = baseGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Soft architectural studio shading top & bottom
-    const aoVert = ctx.createLinearGradient(0, 0, 0, H);
-    aoVert.addColorStop(0.0, "rgba(10, 8, 8, 0.36)");
-    aoVert.addColorStop(0.24, "rgba(10, 8, 8, 0.0)");
-    aoVert.addColorStop(0.84, "rgba(10, 8, 8, 0.0)");
-    aoVert.addColorStop(1.0, "rgba(10, 8, 8, 0.30)");
-    ctx.fillStyle = aoVert;
-    ctx.fillRect(0, 0, W, H);
-
-    // Compute scalar field natively at full 2048x1024 resolution (zero upscaling blur!)
-    const fw = W;
-    const fh = H;
-    const field = new Float32Array(fw * fh);
-    const invW = 6.2 / fw;
-    const invH = 3.0 / fh;
-
-    for (let y = 0; y < fh; y++) {
-      const ny = y * invH;
-      const row = y * fw;
-      for (let x = 0; x < fw; x++) {
-        field[row + x] = topoField(x * invW, ny);
-      }
-    }
-
-    const colOff = document.createElement("canvas");
-    colOff.width = fw;
-    colOff.height = fh;
-    const cctx = colOff.getContext("2d");
-    const colImg = cctx.createImageData(fw, fh);
-    const cd = colImg.data;
-
-    const bumpOff = document.createElement("canvas");
-    bumpOff.width = fw;
-    bumpOff.height = fh;
-    const bctx = bumpOff.getContext("2d");
-    const bumpImg = bctx.createImageData(fw, fh);
-    const bd = bumpImg.data;
-
-    const bands = 11.5;
-    for (let y = 0; y < fh; y++) {
-      const yUp = y > 0 ? y - 1 : 0;
-      const yDn = y < fh - 1 ? y + 1 : fh - 1;
-      const row = y * fw;
-      const rowUp = yUp * fw;
-      const rowDn = yDn * fw;
-
-      for (let x = 0; x < fw; x++) {
-        const xL = x > 0 ? x - 1 : 0;
-        const xR = x < fw - 1 ? x + 1 : fw - 1;
-        const val = field[row + x];
-        const scaled = val * bands;
-        const frac = Math.abs(scaled - Math.round(scaled));
-
-        // Pixel-space gradient of `scaled` keeps every contour line uniformly crisp!
-        const gx = (field[row + xR] - field[row + xL]) * 0.5 * bands;
-        const gy = (field[rowDn + x] - field[rowUp + x]) * 0.5 * bands;
-        const grad = Math.max(0.018, Math.hypot(gx, gy));
-        const pxDist = frac / grad;
-
-        const bandIdx = Math.abs(Math.round(scaled));
-        const isMajor = bandIdx % 4 === 0;
-        const halfWidth = isMajor ? 1.95 : 1.18;
-
-        const idx = (row + x) * 4;
-        let bumpVal = 126;
-
-        if (pxDist < halfWidth) {
-          const t = 1 - pxDist / halfWidth;
-          const smooth = t * t * (3 - 2 * t);
-          const u = x / fw;
-
-          const r = Math.round((isMajor ? 226 : 186) * (1 - u) + (isMajor ? 60 : 46) * u);
-          const g = Math.round((isMajor ? 132 : 112) * (1 - u) + (isMajor ? 198 : 160) * u);
-          const b = Math.round((isMajor ? 92 : 80) * (1 - u) + (isMajor ? 206 : 170) * u);
-          const alpha = Math.round(smooth * (isMajor ? 138 : 78));
-
-          cd[idx] = r;
-          cd[idx + 1] = g;
-          cd[idx + 2] = b;
-          cd[idx + 3] = alpha;
-
-          bumpVal = Math.max(32, bumpVal - Math.round(smooth * (isMajor ? 64 : 34)));
-        }
-
-        bd[idx] = bumpVal;
-        bd[idx + 1] = bumpVal;
-        bd[idx + 2] = bumpVal;
-        bd[idx + 3] = 255;
-      }
-    }
-
-    cctx.putImageData(colImg, 0, 0);
-    bctx.putImageData(bumpImg, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(colOff, 0, 0, W, H);
-
-    const colorTex = new THREE.CanvasTexture(c);
-    colorTex.encoding = THREE.sRGBEncoding;
-    colorTex.anisotropy = 8;
-
-    const bumpTex = new THREE.CanvasTexture(bumpOff);
-    bumpTex.anisotropy = 8;
-    return { colorTex, bumpTex };
-  }
-
-  // Deep smoked walnut plank floor (ultra-crisp 1024x1024 repeating tile)
+  // Deep smoked walnut plank floor (ultra-crisp 2048x2048 repeating tile)
   function makeOakFloorTextures() {
-    const W = 1024;
-    const H = 1024;
+    const W = 2048;
+    const H = 2048;
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
@@ -180,7 +158,7 @@
 
     for (let r = 0; r < rows; r++) {
       const y0 = r * plankH;
-      const splitX = ((r * 394 + 180) % 680) + 160;
+      const splitX = ((r * 788 + 360) % 1360) + 320;
 
       ctx.fillStyle = palette[r % palette.length];
       ctx.fillRect(0, y0, splitX, plankH);
@@ -196,36 +174,36 @@
       ctx.fillStyle = pGrad;
       ctx.fillRect(0, y0, W, plankH);
 
-      // 22 fine walnut grain lines per plank + matching bump fibers
-      for (let g = 0; g < 22; g++) {
-        const gy = y0 + 5 + g * ((plankH - 10) / 21) + (rng() - 0.5) * 2.5;
+      // 38 fine walnut grain lines per plank + matching bump fibers
+      for (let g = 0; g < 38; g++) {
+        const gy = y0 + 8 + g * ((plankH - 16) / 37) + (rng() - 0.5) * 4;
         const dark = g % 3 !== 1;
         ctx.strokeStyle = dark
-          ? `rgba(22, 10, 4, ${(0.12 + rng() * 0.16).toFixed(2)})`
-          : `rgba(224, 174, 120, ${(0.05 + rng() * 0.06).toFixed(2)})`;
-        ctx.lineWidth = 0.8 + rng() * 1.4;
+          ? `rgba(22, 10, 4, ${(0.11 + rng() * 0.15).toFixed(2)})`
+          : `rgba(224, 174, 120, ${(0.04 + rng() * 0.06).toFixed(2)})`;
+        ctx.lineWidth = 1.0 + rng() * 2.0;
         ctx.beginPath();
         ctx.moveTo(0, gy);
-        ctx.bezierCurveTo(340, gy + (dark ? 4 : -4), 680, gy + (dark ? -4 : 4), W, gy);
+        ctx.bezierCurveTo(680, gy + (dark ? 7 : -7), 1360, gy + (dark ? -7 : 7), W, gy);
         ctx.stroke();
 
         if (g % 2 === 0) {
           bctx.strokeStyle = dark ? "rgba(70,70,70,0.28)" : "rgba(168,168,168,0.18)";
-          bctx.lineWidth = 1.2;
+          bctx.lineWidth = 1.8;
           bctx.beginPath();
           bctx.moveTo(0, gy);
-          bctx.bezierCurveTo(340, gy + (dark ? 4 : -4), 680, gy + (dark ? -4 : 4), W, gy);
+          bctx.bezierCurveTo(680, gy + (dark ? 7 : -7), 1360, gy + (dark ? -7 : 7), W, gy);
           bctx.stroke();
         }
       }
 
       ctx.fillStyle = "rgba(14, 7, 3, 0.65)";
-      ctx.fillRect(0, y0 + plankH - 3, W, 3);
-      ctx.fillRect(splitX, y0, 3, plankH);
+      ctx.fillRect(0, y0 + plankH - 5, W, 5);
+      ctx.fillRect(splitX, y0, 5, plankH);
 
       bctx.fillStyle = "#121212";
-      bctx.fillRect(0, y0 + plankH - 4, W, 4);
-      bctx.fillRect(splitX, y0, 4, plankH);
+      bctx.fillRect(0, y0 + plankH - 6, W, 6);
+      bctx.fillRect(splitX, y0, 6, plankH);
     }
 
     const colorTex = new THREE.CanvasTexture(c);
@@ -233,13 +211,13 @@
     colorTex.wrapS = THREE.RepeatWrapping;
     colorTex.wrapT = THREE.RepeatWrapping;
     colorTex.repeat.set(6.5, 4.5);
-    colorTex.anisotropy = 8;
+    colorTex.anisotropy = 16;
 
     const bumpTex = new THREE.CanvasTexture(b);
     bumpTex.wrapS = THREE.RepeatWrapping;
     bumpTex.wrapT = THREE.RepeatWrapping;
     bumpTex.repeat.set(6.5, 4.5);
-    bumpTex.anisotropy = 8;
+    bumpTex.anisotropy = 16;
 
     return { colorTex, bumpTex };
   }
@@ -379,14 +357,7 @@
     const group = new THREE.Group();
     group.name = "HouseFoyerShell";
 
-    const wallTex = makeTopographicWallTextures();
-    const wallMat = new THREE.MeshStandardMaterial({
-      map: wallTex.colorTex,
-      bumpMap: wallTex.bumpTex,
-      bumpScale: 0.028,
-      roughness: 0.85,
-      metalness: 0.04,
-    });
+    const wallMat = createTopographicWallMaterial(wallWidth, wallHeight);
 
     const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(wallWidth, wallHeight), wallMat);
     wallMesh.position.set(0, wallHeight / 2, 0);
