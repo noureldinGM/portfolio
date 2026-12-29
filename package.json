@@ -4,7 +4,7 @@
   "private": true,
   "description": "Nour Mohamed — Static 3D Coming Soon Portfolio showcasing Carkaroo, Smart Checkpoints, Zij, and international awards.",
   "scripts": {
-    "dev": "node server.mjs",
-    "start": "node server.mjs"
+    "dev": "node scripts/dev-server.mjs",
+    "start": "node scripts/dev-server.mjs"
   }
 }

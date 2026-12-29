@@ -29,7 +29,7 @@ npm start
 
 ```
 ├── index.html                    # Static entry page
-├── server.mjs                    # Zero-dependency local dev server
+├── scripts/dev-server.mjs        # Zero-dependency local dev server
 ├── vercel.json                   # Vercel static hosting headers
 ├── assets/logos/                 # Official SVG marks (Carkaroo, Smart Checkpoints, Zij)
 ├── vendor/three.min.js           # Offline vendored Three.js
