@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Nour Mohamed</title>
+  <defs>
+    <radialGradient id="spideyRed" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#e82e38"/>
+      <stop offset="68%" stop-color="#cc1e28"/>
+      <stop offset="100%" stop-color="#9e141c"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Bold Red Spider-Man Background -->
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="url(#spideyRed)"/>
+
+  <!-- Subtle dark web lines so the red backdrop feels iconic without cluttering 16x16 -->
+  <g stroke="#2a070a" stroke-opacity="0.32" stroke-width="1.35" fill="none">
+    <line x1="32" y1="0" x2="32" y2="64"/>
+    <line x1="0" y1="32" x2="64" y2="32"/>
+    <line x1="7" y1="7" x2="57" y2="57"/>
+    <line x1="57" y1="7" x2="7" y2="57"/>
+    <circle cx="32" cy="32" r="24"/>
+  </g>
+
+  <!-- Bold Crisp Black Spider Emblem -->
+  <g fill="#0a0c10" stroke="#0a0c10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Head / Cephalothorax -->
+    <ellipse cx="32" cy="24.5" rx="5.2" ry="6.2" stroke="none"/>
+    <!-- Abdomen -->
+    <ellipse cx="32" cy="39.5" rx="7.2" ry="10.2" stroke="none"/>
+
+    <!-- 8 Sharp Iconic Spider Legs -->
+    <g fill="none" stroke-width="3.6">
+      <!-- Top Front Legs -->
+      <path d="M 28 23 L 17 12 L 12 20"/>
+      <path d="M 36 23 L 47 12 L 52 20"/>
+      <!-- Upper-Mid Legs -->
+      <path d="M 27.5 27.5 L 13 23 L 8.5 32"/>
+      <path d="M 36.5 27.5 L 51 23 L 55.5 32"/>
+      <!-- Lower-Mid Legs -->
+      <path d="M 27.5 32.5 L 13.5 37 L 10.5 47"/>
+      <path d="M 36.5 32.5 L 50.5 37 L 53.5 47"/>
+      <!-- Rear Legs -->
+      <path d="M 28.5 38 L 18.5 49 L 17 56.5"/>
+      <path d="M 35.5 38 L 45.5 49 L 47 56.5"/>
+    </g>
+  </g>
+</svg>

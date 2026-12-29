@@ -14,13 +14,17 @@
 
   function initPortfolioHouse() {
     const houseEl = document.getElementById("house-stage");
+    const blurCanvas = document.getElementById("blur-backdrop");
+    const blurCtx = blurCanvas ? blurCanvas.getContext("2d") : null;
     const revealEl = document.getElementById("reveal-stage");
     if (!houseEl || !revealEl || typeof THREE === "undefined") return;
 
     const PC = global.PortfolioComponents;
     const Audio = global.PortfolioAudio;
 
-    const SMART_DPR = Math.min(window.devicePixelRatio || 1, 1.25);
+    // Smart adaptive DPR keeps crisp MSAA edges while slashing GPU pixel fill cost!
+    const rawDpr = window.devicePixelRatio || 1;
+    const SMART_DPR = window.innerWidth >= 1280 ? Math.min(rawDpr, 1.0) : Math.min(rawDpr, 1.15);
 
     // ========================================================================
     // SCENE 1: COZY DARKENED 3D HOUSE FOYER (STATIC FRAMING — ZERO VOID!)
@@ -32,11 +36,13 @@
     const houseRenderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: "high-performance",
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     houseRenderer.setPixelRatio(SMART_DPR);
     houseRenderer.shadowMap.enabled = true;
     houseRenderer.shadowMap.type = THREE.PCFShadowMap;
+    houseRenderer.shadowMap.autoUpdate = false; // Manual throttled shadow updates -> huge FPS boost!
+    houseRenderer.shadowMap.needsUpdate = true;
     houseRenderer.outputEncoding = THREE.sRGBEncoding;
     houseRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     houseRenderer.toneMappingExposure = 0.96;
@@ -50,15 +56,15 @@
     const sunKey = new THREE.DirectionalLight(col(0xffe7c2), 1.15);
     sunKey.position.set(-5.2, 8.0, 8.4);
     sunKey.castShadow = true;
-    sunKey.shadow.mapSize.width = 1024;
-    sunKey.shadow.mapSize.height = 1024;
+    sunKey.shadow.mapSize.width = 512;
+    sunKey.shadow.mapSize.height = 512;
     sunKey.shadow.camera.near = 1;
-    sunKey.shadow.camera.far = 26;
-    sunKey.shadow.camera.left = -8.5;
-    sunKey.shadow.camera.right = 8.5;
-    sunKey.shadow.camera.top = 6.5;
-    sunKey.shadow.camera.bottom = -1.5;
-    sunKey.shadow.bias = -0.0006;
+    sunKey.shadow.camera.far = 24;
+    sunKey.shadow.camera.left = -7.8;
+    sunKey.shadow.camera.right = 7.8;
+    sunKey.shadow.camera.top = 6.0;
+    sunKey.shadow.camera.bottom = -1.2;
+    sunKey.shadow.bias = -0.0008;
     houseScene.add(sunKey);
 
     const coolFill = new THREE.DirectionalLight(col(0x8fd6e8), 0.36);
@@ -130,6 +136,15 @@
       scale: 0.54,
       bounds: { minX: 1.85, maxX: 5.05, minZ: 1.05, maxZ: 2.65 },
       startPos: { x: 3.45, z: 1.65 },
+    });
+    // Trim tiny internal PCB/wire shadow casters on Roo (keep shadows on major plates/wheels!)
+    rooActor.root.traverse((obj) => {
+      if (obj.isMesh && obj.castShadow) {
+        obj.geometry.computeBoundingSphere();
+        if (obj.geometry.boundingSphere && obj.geometry.boundingSphere.radius < 0.085) {
+          obj.castShadow = false;
+        }
+      }
     });
     houseScene.add(rooActor.root);
 
@@ -341,6 +356,31 @@
       doorNour.setState("peek_scared", { force: true });
     }
 
+    // Capture a single zero-cost pre-blurred foyer snapshot onto #blur-backdrop
+    // so the Coming Soon reveal runs with 0% House GPU cost and 0 live CSS blur!
+    function captureBlurredBackdrop() {
+      if (!blurCanvas || !blurCtx) return;
+      const w = houseEl.clientWidth || window.innerWidth;
+      const h = houseEl.clientHeight || window.innerHeight;
+      const aspect = w / Math.max(1, h);
+      const bw = Math.min(720, Math.max(480, Math.round(w * 0.5)));
+      const bh = Math.max(270, Math.round(bw / Math.max(0.4, aspect)));
+      blurCanvas.width = bw;
+      blurCanvas.height = bh;
+
+      // Render one crisp House frame synchronously right before reading the WebGL buffer
+      houseRenderer.shadowMap.needsUpdate = true;
+      houseRenderer.render(houseScene, houseCam);
+
+      blurCtx.save();
+      blurCtx.fillStyle = "#1d1613";
+      blurCtx.fillRect(0, 0, bw, bh);
+      blurCtx.filter = "blur(8px) brightness(0.64) saturate(1.06)";
+      // Draw with slight overscan so blur edges never vignette dark
+      blurCtx.drawImage(houseRenderer.domElement, -16, -16, bw + 32, bh + 32);
+      blurCtx.restore();
+    }
+
     function launchSimultaneousJumpAndBlur() {
       sequenceMode = "reveal";
       revealAge = 0;
@@ -363,6 +403,10 @@
       jumpVy0 = (seatY - launchPos.y - 0.5 * JUMP_GRAVITY * T * T) / T;
 
       doorNour.root.visible = false;
+      // Snapshot & pre-blur the foyer ONCE, then freeze House GPU rendering immediately!
+      captureBlurredBackdrop();
+      housePausedForBlur = true;
+
       stageNour.root.scale.setScalar(stageScale);
       stageNour.root.position.copy(stagePos);
       stageNour.root.rotation.set(0, stageRotY, stageRotZ);
@@ -370,7 +414,7 @@
       stageNour.setExpression("auto");
       stageNour.setState("spin_jump", { force: true });
 
-      // AT THE EXACT SAME TIME: blur the House background + drop 3D COMING SOON!
+      // AT THE EXACT SAME TIME: fade in blurred snapshot + drop 3D COMING SOON!
       document.body.classList.add("is-locked-reveal");
       revealEl.setAttribute("aria-hidden", "false");
       Audio?.playJumpWhoosh();
@@ -391,6 +435,7 @@
       doorNour.root.visible = false;
       stageNour.root.visible = false;
       door.setOpenAngle(0); // Gently close the wooden front door!
+      houseRenderer.shadowMap.needsUpdate = true;
     }
 
     function updateDoorPeekChoreography(dt, elapsed) {
@@ -477,11 +522,6 @@
     function updateRevealChoreography(dt, elapsed) {
       const cdt = Math.min(dt, 0.035);
       revealAge += cdt;
-
-      // Once the CSS depth-of-field blur has smoothly settled, freeze House GPU rendering!
-      if (revealAge > 0.85) {
-        housePausedForBlur = true;
-      }
 
       let motion = { vx: 0, vy: 0, vz: 0, impactVy: 0 };
 
@@ -857,6 +897,11 @@
       const revDist = aspect < 1.35 ? 10.6 * (1.38 / Math.max(0.68, aspect)) : 10.6;
       revealCam.position.set(0, 0.78, revDist);
       revealCam.lookAt(0, 0.42, 0);
+
+      houseRenderer.shadowMap.needsUpdate = true;
+      if (sequenceMode === "reveal") {
+        captureBlurredBackdrop();
+      }
     }
 
     window.addEventListener("resize", resize);
@@ -864,25 +909,40 @@
 
     let last = performance.now();
     let elapsed = 0;
+    let shadowTick = 0;
 
     function animate(now) {
       requestAnimationFrame(animate);
+      if (document.hidden) {
+        last = now;
+        return;
+      }
       const dt = Math.min(0.04, (now - last) / 1000);
       last = now;
       elapsed += dt;
 
-      // Render House Scene ONLY when visible / not frozen behind blur!
+      // Render House Scene ONLY when visible (0% GPU cost while reveal is open!)
       if (!housePausedForBlur) {
         door.update(dt, elapsed);
         yaleAward.update(dt, elapsed);
         asrenAward.update(dt, elapsed);
         nasaAward.update(dt, elapsed);
-        sprayedZij.update(dt, elapsed);
-        sprayedSc.update(dt, elapsed);
         rooActor.update(dt, elapsed);
 
         if (sequenceMode === "door_peek") {
           updateDoorPeekChoreography(dt, elapsed);
+        }
+
+        // Only update the 512px shadow map when dynamic objects actually move!
+        shadowTick++;
+        const doorMoving = Math.abs(door.getOpenAngle()) > 0.01;
+        const rooMoving =
+          Math.abs(rooActor.state.speed) > 0.015 ||
+          rooActor.state.mode === "excited_hop";
+        if (sequenceMode === "door_peek" || doorMoving) {
+          if (shadowTick % 2 === 0) houseRenderer.shadowMap.needsUpdate = true;
+        } else if (rooMoving) {
+          if (shadowTick % 3 === 0) houseRenderer.shadowMap.needsUpdate = true;
         }
 
         const target = FOCUS_TARGETS[activeFocus] || FOCUS_TARGETS.room;

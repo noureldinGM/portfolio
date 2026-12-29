@@ -135,14 +135,13 @@
     const root = new THREE.Group();
     root.name = "ComingSoon3DSign";
 
-    const frontMat = new THREE.MeshPhysicalMaterial({
+    // Crisp satin-cream front (fast MeshStandardMaterial avoids heavy clearcoat pass!)
+    const frontMat = new THREE.MeshStandardMaterial({
       color: col(0xfff4df),
       emissive: col(0x4a341c),
       emissiveIntensity: 0.18,
-      roughness: 0.26,
-      metalness: 0.08,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.2,
+      roughness: 0.24,
+      metalness: 0.10,
     });
 
     const sideMat = new THREE.MeshStandardMaterial({
@@ -166,8 +165,8 @@
       bevelEnabled: true,
       bevelThickness: 0.075,
       bevelSize: 0.048,
-      bevelSegments: 3,
-      curveSegments: 24,
+      bevelSegments: 2,
+      curveSegments: 14,
     };
 
     const letterBodies = [];
@@ -187,7 +186,9 @@
         geo.translate(-sp.width / 2, 0.0, -0.23);
 
         const mesh = new THREE.Mesh(geo, [frontMat, useTealSide ? sideMatAlt : sideMat]);
-        mesh.castShadow = true;
+        // Letters float in mid-air -> no floor behind them, so skip shadow-casting them
+        // while keeping receiveShadow = true so Little Nour casts his soft shadow onto 'M'!
+        mesh.castShadow = false;
         mesh.receiveShadow = true;
         mesh.userData.letterIdx = bodyIdx;
         hitMeshes.push(mesh);

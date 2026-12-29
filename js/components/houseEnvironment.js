@@ -29,8 +29,8 @@
 
   // Optimized fast-load (1024x512) cozy topographic wall texture + physical bump map
   function makeTopographicWallTextures() {
-    const W = 1536;
-    const H = 768;
+    const W = 1024;
+    const H = 512;
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
@@ -54,9 +54,9 @@
     ctx.fillStyle = aoVert;
     ctx.fillRect(0, 0, W, H);
 
-    // Crisp smooth anti-aliased contour lines (computed once at startup -> zero per-frame lag!)
-    const fw = 1024;
-    const fh = 512;
+    // Fast anti-aliased contour lines (640x320 computed once at startup -> 61% faster load!)
+    const fw = 640;
+    const fh = 320;
     const colOff = document.createElement("canvas");
     colOff.width = fw;
     colOff.height = fh;

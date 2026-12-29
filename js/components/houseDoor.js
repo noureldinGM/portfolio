@@ -271,7 +271,6 @@
       // 4 crisp mitered frame trim bars around the recessed panel
       const topBar = new THREE.Mesh(new THREE.BoxGeometry(p.w + mThick * 2, mThick, mDepth), darkWoodMat);
       topBar.position.set(p.x, p.y + p.h / 2 + mThick / 2, mZ);
-      topBar.castShadow = true;
       hingePivot.add(topBar);
 
       const botBar = topBar.clone();
@@ -280,7 +279,6 @@
 
       const lBar = new THREE.Mesh(new THREE.BoxGeometry(mThick, p.h, mDepth), darkWoodMat);
       lBar.position.set(p.x - p.w / 2 - mThick / 2, p.y, mZ);
-      lBar.castShadow = true;
       hingePivot.add(lBar);
 
       const rBar = lBar.clone();

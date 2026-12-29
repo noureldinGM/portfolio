@@ -68,8 +68,8 @@
       bevelEnabled: bevel > 0,
       bevelThickness: bevel,
       bevelSize: bevel,
-      bevelSegments: 4,
-      curveSegments: 10,
+      bevelSegments: 2,
+      curveSegments: 5,
     });
     geo.translate(0, 0, -depth / 2);
     geo.computeVertexNormals();
@@ -116,8 +116,8 @@
       bevelEnabled: true,
       bevelThickness: 0.006,
       bevelSize: 0.005,
-      bevelSegments: 2,
-      curveSegments: 10,
+      bevelSegments: 1,
+      curveSegments: 6,
     });
     geo.translate(0, 0, -depth / 2);
     geo.computeVertexNormals();
@@ -674,14 +674,12 @@
     [-0.395, 0.395].forEach((ex) => {
       const ear = new THREE.Mesh(createRoundedBoxGeo(0.11, 0.17, 0.13, 0.048, 0.025), skinMat);
       ear.position.set(ex, -0.02, -0.02);
-      ear.castShadow = true;
       headGroup.add(ear);
     });
 
     // Subtle skin-toned blocky button nose (sleek & cute, matching 2nd ref!)
     const nose = new THREE.Mesh(createRoundedBoxGeo(0.088, 0.062, 0.075, 0.024, 0.016), noseMat);
     nose.position.set(0, -0.036, 0.342);
-    nose.castShadow = true;
     headGroup.add(nose);
 
     // ---- LIVE DYNAMIC FACIAL EXPRESSION PLANE (TRANSPARENT DECAL ON FACE!) ----
@@ -705,12 +703,10 @@
 
     const topCap = new THREE.Mesh(createRoundedBoxGeo(0.79, 0.25, 0.70, 0.12, 0.052), hairMat);
     topCap.position.set(0, 0.27, -0.02);
-    topCap.castShadow = true;
     hairGroup.add(topCap);
 
     const backHair = new THREE.Mesh(createRoundedBoxGeo(0.77, 0.50, 0.20, 0.09, 0.04), hairMat);
     backHair.position.set(0, 0.04, -0.27);
-    backHair.castShadow = true;
     hairGroup.add(backHair);
 
     [-0.365, 0.365].forEach((sx) => {
@@ -734,7 +730,6 @@
     curlBlocks.forEach(([x, y, z, w, h, d, alt]) => {
       const b = new THREE.Mesh(createRoundedBoxGeo(w, h, d, 0.068, 0.032), alt ? hairHighlightMat : hairMat);
       b.position.set(x, y, z);
-      b.castShadow = true;
       hairGroup.add(b);
     });
 
@@ -750,7 +745,6 @@
     [-0.158, 0.158].forEach((gx) => {
       const rim = new THREE.Mesh(rimGeo, glassFrameMat);
       rim.position.set(gx, 0, 0);
-      rim.castShadow = true;
       glassesGroup.add(rim);
 
       const lens = new THREE.Mesh(lensGeo, glassLensMat);
