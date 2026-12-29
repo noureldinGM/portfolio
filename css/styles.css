@@ -1,8 +1,7 @@
 /* ============================================================================
  * NOUR MOHAMED — HIGH-FPS 3D HOUSE + PRE-BLURRED BACKDROP + 3D COMING SOON
- * Zero HUD / Zero Buttons / Pure tactile full-screen 3D experience.
- * Optimized: zero live CSS filter:blur() over WebGL — uses a 1-shot pre-blurred
- * 2D snapshot canvas so Coming Soon runs at locked 60 FPS on any laptop GPU!
+ * Scene-matched HTML identity & contact links stay clickable above both layers,
+ * without covering the awards, wooden door, or sprayed project murals.
  * ============================================================================ */
 
 *,
@@ -19,17 +18,141 @@ body {
   height: 100%;
   overflow: hidden;
   background-color: #241c18;
+  color: #f4ead6;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Layer 1: Full-screen physical House Foyer (no live filter overhead!) */
+/* Real HTML Name & Contact Links — sits above #reveal-stage (z-index: 30) */
+.site-identity {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.site-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f7ecd8;
+  text-shadow: 0 1px 10px rgba(10, 7, 5, 0.85);
+  white-space: nowrap;
+}
+
+.site-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.site-links a {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #f2cf88;
+  text-decoration: none;
+  text-shadow: 0 1px 10px rgba(10, 7, 5, 0.9);
+  padding: 4px 6px;
+  border-radius: 5px;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.site-links a:hover {
+  color: #fff6e2;
+  background-color: rgba(242, 207, 136, 0.14);
+}
+
+.site-links a:focus-visible {
+  outline: 2px solid #f2cf88;
+  outline-offset: 2px;
+  color: #fff6e2;
+}
+
+.site-links .sep {
+  color: rgba(235, 222, 200, 0.45);
+  font-size: 0.78rem;
+}
+
+/* Mobile portrait layout: keep name sleek at top & contact links clean at bottom edge */
+@media (max-width: 767px) {
+  .site-identity {
+    justify-content: flex-start;
+    padding: max(12px, env(safe-area-inset-top)) 16px 8px;
+  }
+
+  .site-name {
+    font-size: 0.94rem;
+  }
+
+  .site-links {
+    position: fixed;
+    left: 50%;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(24, 17, 13, 0.68);
+    border: 1px solid rgba(242, 207, 136, 0.22);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    white-space: nowrap;
+  }
+
+  .site-links a {
+    font-size: 0.78rem;
+    padding: 3px 5px;
+  }
+}
+
+/* Keyboard-accessible door button: invisible until focused via keyboard Tab */
+.door-trigger {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 2px solid #f2cf88;
+  background: rgba(28, 19, 13, 0.94);
+  color: #fff4dc;
+  font: 600 0.84rem/1.2 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+}
+
+.door-trigger:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid #fff4dc;
+  outline-offset: 2px;
+}
+
+body.is-locked-reveal .door-trigger {
+  display: none;
+}
+
+/* Layer 1: Full-screen physical House Foyer (touch-action:none enables smooth swipe panning!) */
 .house-stage {
   position: fixed;
   inset: 0;
   z-index: 1;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .house-stage canvas,
@@ -37,6 +160,7 @@ body {
   display: block;
   width: 100% !important;
   height: 100% !important;
+  touch-action: none;
 }
 
 /* Layer 1.5: Pre-blurred static foyer snapshot (0% GPU cost while reveal is open!) */
@@ -51,6 +175,13 @@ body {
   pointer-events: none;
   transform: scale(1.03);
   transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Extra CSS blur/darken fallback on the static 2D snapshot for Safari/iOS without ctx.filter */
+.blur-backdrop.css-blur-fallback {
+  filter: blur(8px) brightness(0.64) saturate(1.05);
+  -webkit-filter: blur(8px) brightness(0.64) saturate(1.05);
+  transform: scale(1.06);
 }
 
 body.is-locked-reveal .blur-backdrop {
@@ -72,9 +203,97 @@ body.is-locked-reveal .blur-backdrop {
     rgba(8, 7, 8, 0.42) 100%
   );
   transition: opacity 90ms ease-out;
+  touch-action: none;
 }
 
 body.is-locked-reveal .reveal-stage {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* WebGL-failure & <noscript> clean fallback */
+.scene-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 30% 35%, #463029 0%, #241c18 55%, #16282e 100%);
+  user-select: text;
+}
+
+.scene-fallback[hidden] {
+  display: none;
+}
+
+.fallback-card {
+  max-width: 480px;
+  width: 100%;
+  padding: 32px 28px;
+  border-radius: 14px;
+  background: rgba(28, 20, 16, 0.88);
+  border: 1px solid rgba(242, 207, 136, 0.25);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.fallback-kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f2cf88;
+  margin-bottom: 10px;
+}
+
+.fallback-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #fff4dc;
+  margin-bottom: 10px;
+}
+
+.fallback-bio {
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: rgba(244, 234, 214, 0.88);
+  margin-bottom: 14px;
+}
+
+.fallback-note {
+  font-size: 0.82rem;
+  color: rgba(215, 200, 180, 0.68);
+  margin-bottom: 22px;
+}
+
+.fallback-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+}
+
+.fallback-links a {
+  color: #f2cf88;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(242, 207, 136, 0.35);
+  padding-bottom: 2px;
+}
+
+.fallback-links a:hover {
+  color: #fff4dc;
+  border-bottom-color: #fff4dc;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .blur-backdrop,
+  .reveal-stage,
+  .site-links a {
+    transition: none !important;
+  }
 }

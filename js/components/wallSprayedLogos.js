@@ -528,6 +528,9 @@
     // Matte dried spray paint absorbed flush into the plaster wall (never scales or pulses!)
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
+      emissiveMap: tex,
+      emissive: col(0xfff5e0),
+      emissiveIntensity: 0,
       transparent: true,
       roughness: 0.96,
       metalness: 0.01,
@@ -549,17 +552,23 @@
           : "SprayedSmartCheckpointsWall";
     root.add(mesh);
 
-    // Future-ready link hook: completely inert part of the wall while href is null;
-    // setting a URL activates it cleanly as a navigable link in the full portfolio.
+    // Link hook: completely inert part of the wall while href is null;
+    // when a URL is set, shows a subtle paint illumination hover cue + opens in a new tab.
     let href = typeof opts.href === "string" && opts.href.trim() ? opts.href.trim() : null;
     const target = opts.target || "_blank";
+    let hovered = false;
 
     function setHref(url) {
       href = typeof url === "string" && url.trim() ? url.trim() : null;
+      if (!href) hovered = false;
     }
 
     function getHref() {
       return href;
+    }
+
+    function setHovered(flag) {
+      hovered = Boolean(flag) && Boolean(href);
     }
 
     function openLink() {
@@ -572,13 +581,24 @@
       return true;
     }
 
+    function update(dt) {
+      const targetGlow = hovered ? 0.34 : 0;
+      const cur = mat.emissiveIntensity;
+      if (Math.abs(targetGlow - cur) > 0.002) {
+        mat.emissiveIntensity = cur + (targetGlow - cur) * Math.min(1, dt * 10);
+      } else if (cur !== targetGlow) {
+        mat.emissiveIntensity = targetGlow;
+      }
+    }
+
     return {
       root,
       setHref,
       getHref,
+      setHovered,
       openLink,
       hasLink: () => Boolean(href),
-      update: () => {},
+      update,
     };
   }
 

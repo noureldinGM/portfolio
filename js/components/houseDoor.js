@@ -93,20 +93,37 @@
     return tex;
   }
 
-  // Radiant pure white light portal revealed when the wooden door opens!
-  function makeInteriorWhiteLightTexture() {
+  // Warm, softly lit golden interior glow revealed when the wooden door opens!
+  function makeWarmDoorwayInteriorTexture() {
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 512;
     const ctx = c.getContext("2d");
 
-    // Brilliant pure white interior light with ultra-soft pearlescent vignette at frame rim
-    const g = ctx.createRadialGradient(128, 240, 40, 128, 256, 310);
-    g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.72, "#ffffff");
-    g.addColorStop(0.92, "#f5f8ff");
-    g.addColorStop(1, "#e8eef8");
+    // Soft warm sunlit amber-cream interior glow with cozy hallway edge falloff
+    const g = ctx.createRadialGradient(128, 210, 22, 128, 248, 300);
+    g.addColorStop(0.0, "#fff8e4");
+    g.addColorStop(0.32, "#fde2ad");
+    g.addColorStop(0.64, "#d99d56");
+    g.addColorStop(0.88, "#7e4d26");
+    g.addColorStop(1.0, "#3b2211");
     ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 512);
+
+    // Subtle soft sunlit floor warmth gradient at doorway bottom
+    const floorLight = ctx.createLinearGradient(0, 390, 0, 512);
+    floorLight.addColorStop(0, "rgba(255, 226, 168, 0.0)");
+    floorLight.addColorStop(0.55, "rgba(182, 114, 54, 0.24)");
+    floorLight.addColorStop(1, "rgba(52, 28, 13, 0.62)");
+    ctx.fillStyle = floorLight;
+    ctx.fillRect(0, 390, 256, 122);
+
+    // Soft light-beam shimmer angling gently through the warm interior
+    const beam = ctx.createLinearGradient(20, 40, 220, 420);
+    beam.addColorStop(0, "rgba(255, 252, 236, 0.22)");
+    beam.addColorStop(0.45, "rgba(255, 236, 192, 0.08)");
+    beam.addColorStop(1, "rgba(255, 220, 160, 0)");
+    ctx.fillStyle = beam;
     ctx.fillRect(0, 0, 256, 512);
 
     const tex = new THREE.CanvasTexture(c);
@@ -114,24 +131,89 @@
     return tex;
   }
 
-  function makeNaturalJuteMatTexture() {
+  // Handcrafted hanging wooden door sign reading "KNOCK KNOCK" (crisp even at 375px wide!)
+  function makeHangingSignTexture() {
+    const W = 512;
+    const H = 192;
     const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 128;
+    c.width = W;
+    c.height = H;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#7a5836";
-    ctx.fillRect(0, 0, 256, 128);
-    for (let y = 0; y < 128; y += 4) {
-      for (let x = 0; x < 256; x += 6) {
-        ctx.fillStyle = ((x / 6 + y / 4) % 2 === 0) ? "rgba(38,22,10,0.25)" : "rgba(210,175,130,0.16)";
-        ctx.fillRect(x, y, 4, 3);
-      }
+
+    // Deep warm espresso-walnut board with warm wood grain
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#3b2212");
+    g.addColorStop(0.5, "#4a2b17");
+    g.addColorStop(1, "#331c0e");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 28; i++) {
+      const y = (i / 28) * H;
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(20, 10, 4, 0.25)" : "rgba(235, 185, 125, 0.08)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(W * 0.35, y + 4, W * 0.65, y - 4, W, y);
+      ctx.stroke();
     }
-    ctx.strokeStyle = "#3a2414";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(10, 10, 236, 108);
+
+    // Warm antique-brass painted border inlay
+    ctx.strokeStyle = "#d9ad5b";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
+
+    // Bold high-contrast warm ivory lettering readable even on a 375px phone screen!
+    ctx.fillStyle = "#fff4dc";
+    ctx.font = "900 56px 'Segoe UI', system-ui, -apple-system, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(12, 6, 2, 0.65)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 3;
+    ctx.fillText("KNOCK KNOCK", W / 2, H / 2 + 2);
+
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeNaturalJuteMatTexture() {
+    const W = 512;
+    const H = 256;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = "#916b42";
+    ctx.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 5) {
+      for (let x = 0; x < W; x += 8) {
+        ctx.fillStyle = ((x / 8 + y / 5) % 2 === 0) ? "rgba(42,24,10,0.22)" : "rgba(232,196,148,0.18)";
+        ctx.fillRect(x, y, 6, 4);
+      }
+    }
+    ctx.strokeStyle = "#3a2312";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
+
+    // Bold dark-espresso stenciled "KNOCK KNOCK" on the coir welcome mat!
+    ctx.save();
+    ctx.fillStyle = "#24140a";
+    ctx.font = "900 62px 'Segoe UI', system-ui, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    // Slightly taller scale compensates for floor perspective foreshortening
+    ctx.translate(W / 2, H / 2 + 4);
+    ctx.scale(0.92, 1.32);
+    ctx.fillText("KNOCK KNOCK", 0, 0);
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
     return tex;
   }
 
@@ -213,25 +295,25 @@
     sill.receiveShadow = true;
     root.add(sill);
 
-    // Grounded dark natural jute mat
+    // Grounded natural coir doormat reading "KNOCK KNOCK"
     const matSide = new THREE.MeshStandardMaterial({ color: col(0x5c3e24), roughness: 0.95 });
     const matTop = new THREE.MeshStandardMaterial({ map: makeNaturalJuteMatTexture(), roughness: 0.94 });
     const matMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.52, 0.024, 0.78),
+      new THREE.BoxGeometry(1.74, 0.026, 0.90),
       [matSide, matSide, matTop, matSide, matSide, matSide]
     );
-    matMesh.position.set(0, 0.012, 0.74);
+    matMesh.position.set(0, 0.013, 0.78);
     matMesh.receiveShadow = true;
     root.add(matMesh);
 
-    // Pure radiant white light interior revealed behind the opening door slab (z = 0.026)
-    const interiorMat = new THREE.MeshBasicMaterial({ map: makeInteriorWhiteLightTexture() });
+    // Warm softly-lit golden doorway interior revealed behind the opening door slab (z = 0.026)
+    const interiorMat = new THREE.MeshBasicMaterial({ map: makeWarmDoorwayInteriorTexture() });
     const interiorBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(doorW - 0.01, doorH - 0.01), interiorMat);
     interiorBackdrop.position.set(0, doorH / 2 + 0.01, 0.026);
     root.add(interiorBackdrop);
 
-    // Pure bright white light spilling softly out onto the floor & Little Nour when open!
-    const doorwayGlow = new THREE.PointLight(col(0xffffff), 0, 5.4, 1.8);
+    // Warm amber-cream light spilling softly out onto the floor & Little Nour when open!
+    const doorwayGlow = new THREE.PointLight(col(0xffe0ad), 0, 5.4, 1.8);
     doorwayGlow.position.set(0.35, 1.85, 0.52);
     root.add(doorwayGlow);
 
@@ -354,6 +436,36 @@
     knockerRing.castShadow = true;
     knockerPivot.add(knockerRing);
 
+    // ---- 4B. HANGING WOODEN "KNOCK KNOCK" SIGN (RAZOR-SHARP AT 375px WIDE!) ----
+    // Hangs physically on dark twine right from the brass knocker ring, sways on hover/nudge!
+    const signPivot = new THREE.Group();
+    signPivot.position.set(leafCenter, 1.78, doorT + 0.036);
+    hingePivot.add(signPivot);
+
+    const twineMat = new THREE.MeshStandardMaterial({ color: col(0x3a2617), roughness: 0.9 });
+    [-0.18, 0.18].forEach((sx, i) => {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 6), twineMat);
+      cord.position.set(sx * 0.55, -0.06, 0);
+      cord.rotation.z = i === 0 ? -0.45 : 0.45;
+      signPivot.add(cord);
+    });
+
+    const signSideMat = new THREE.MeshStandardMaterial({ color: col(0x3a2112), roughness: 0.65 });
+    const signFrontMat = new THREE.MeshStandardMaterial({
+      map: makeHangingSignTexture(),
+      emissive: col(0x4a2e16),
+      emissiveIntensity: 0.12,
+      roughness: 0.52,
+      metalness: 0.06,
+    });
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.34, 0.026),
+      [signSideMat, signSideMat, signSideMat, signSideMat, signFrontMat, signSideMat]
+    );
+    signBoard.position.set(0, -0.26, 0.008);
+    signBoard.receiveShadow = true;
+    signPivot.add(signBoard);
+
     // Escutcheon lock plate + deadbolt cylinder + keyhole + brass lever handle
     const handleX = doorW - 0.17;
     const handleY = 1.48;
@@ -394,24 +506,39 @@
     leverTip.position.set(-0.185, 0, 0.088);
     handlePivot.add(leverTip);
 
-    // ---- 5. TACTILE LOCKED RATTLE + SPRING-DRIVEN OUTWARD DOOR SWING ----
+    // ---- 5. TACTILE LOCKED RATTLE, IDLE NUDGE & SPRING-DRIVEN DOOR SWING ----
     let hovered = false;
     let lockedShake = 0;
     let handleTwistPulse = 0;
+    let nudgePulse = 0;
+    let signSwing = 0;
+    let signSwingVel = 0;
     let targetOpenAngle = 0;
     let openAngle = 0;
     let openVel = 0;
 
     function setHovered(flag) {
-      hovered = Boolean(flag);
+      const next = Boolean(flag);
+      if (next && !hovered && Math.abs(openAngle) < 0.05) {
+        signSwingVel += 0.9;
+      }
+      hovered = next;
     }
 
     function triggerLocked() {
       lockedShake = 1.0;
+      signSwingVel += 2.2;
     }
 
     function triggerHandleTurn() {
       handleTwistPulse = 1.0;
+      signSwingVel += 1.8;
+    }
+
+    // Gentle idle nudge: subtle brass handle jiggle + soft double-knock + sign sway!
+    function triggerIdleNudge() {
+      nudgePulse = 1.0;
+      signSwingVel += 1.65;
     }
 
     // Negative angle swings right (handle) edge smoothly OUTWARD toward the room (+Z)!
@@ -431,25 +558,41 @@
 
       let rattleAngle = 0;
       let handleTwist = 0;
+      let knockLift = 0;
       if (lockedShake > 0.005) {
         lockedShake *= Math.exp(-3.6 * cdt);
         rattleAngle = Math.sin(lockedShake * Math.PI * 9) * 0.028 * lockedShake;
         handleTwist = Math.abs(Math.sin(lockedShake * Math.PI * 4.5)) * 0.48 * lockedShake;
+        knockLift = -Math.abs(Math.sin(lockedShake * Math.PI * 9)) * 0.26 * lockedShake;
       }
       if (handleTwistPulse > 0.005) {
         handleTwistPulse *= Math.exp(-5.2 * cdt);
         handleTwist = Math.max(handleTwist, Math.sin(handleTwistPulse * Math.PI) * 0.52);
       }
+      if (nudgePulse > 0.005) {
+        nudgePulse *= Math.exp(-2.8 * cdt);
+        // Playful friendly handle jiggle + double brass knocker tap!
+        handleTwist = Math.max(handleTwist, Math.abs(Math.sin(nudgePulse * Math.PI * 3.0)) * 0.34 * nudgePulse);
+        knockLift = Math.min(knockLift, -Math.abs(Math.sin(nudgePulse * Math.PI * 4.0)) * 0.32 * nudgePulse);
+        rattleAngle += Math.sin(nudgePulse * Math.PI * 6.0) * 0.009 * nudgePulse;
+      }
+
+      // Gentle damped pendulum physics on the hanging "KNOCK KNOCK" wooden plaque
+      const signAcc = -38 * signSwing - 4.2 * signSwingVel + openVel * 0.4;
+      signSwingVel += signAcc * cdt;
+      signSwing += signSwingVel * cdt;
+      signPivot.rotation.z = Math.max(-0.22, Math.min(0.22, signSwing));
+      signFrontMat.emissiveIntensity = 0.12 + (hovered ? 0.26 : 0) + nudgePulse * 0.34;
 
       hingePivot.rotation.y = openAngle + rattleAngle;
       handlePivot.rotation.z = handleTwist;
 
       const openFactor = Math.min(1, Math.abs(openAngle) / 0.85);
-      doorwayGlow.intensity = openFactor * 2.25;
-      glassMat.emissiveIntensity = 0.46 + (hovered ? 0.28 : 0) + lockedShake * 0.32 + openFactor * 0.16;
+      doorwayGlow.intensity = openFactor * 2.15;
+      glassMat.emissiveIntensity = 0.46 + (hovered ? 0.28 : 0) + lockedShake * 0.32 + nudgePulse * 0.24 + openFactor * 0.16;
 
-      if (lockedShake > 0.05) {
-        knockerPivot.rotation.x = -Math.abs(Math.sin(lockedShake * Math.PI * 9)) * 0.26 * lockedShake;
+      if (knockLift < -0.005) {
+        knockerPivot.rotation.x = knockLift;
       } else {
         knockerPivot.rotation.x *= 0.85;
       }
@@ -460,6 +603,7 @@
       setHovered,
       triggerLocked,
       triggerHandleTurn,
+      triggerIdleNudge,
       setOpenAngle,
       getOpenAngle: () => openAngle,
       update,

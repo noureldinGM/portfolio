@@ -1,8 +1,9 @@
 /* ============================================================================
- * SEAMLESS COZY DARKENED HOUSE WALL & WALNUT FLOOR (ZERO VOID EDGES!)
- * Oversized continuous topographic relief plaster wall (28 x 14) + deep walnut
- * floorboards extending well beyond any viewport aspect ratio — so the room
- * NEVER looks like a floating block in a void, and initializes fast!
+ * SEAMLESS COZY DARKENED HOUSE WALL, SCULPTED BRASS SCONCE & WALNUT FLOOR
+ * High-resolution (2048x1024) gradient-normalized topographic relief plaster
+ * wall (zero jagged/dotted Moiré even on zoomed phone view!), architectural
+ * curved gooseneck antique-brass wall sconce with glowing Edison bulb, and
+ * deep smoked walnut floorboards extending past all viewport edges.
  * ============================================================================ */
 (function (global) {
   "use strict";
@@ -27,10 +28,10 @@
     return v;
   }
 
-  // Optimized fast-load (1024x512) cozy topographic wall texture + physical bump map
+  // Ultra-crisp 2048x1024 gradient-normalized topographic plaster wall + bump map
   function makeTopographicWallTextures() {
-    const W = 1024;
-    const H = 512;
+    const W = 2048;
+    const H = 1024;
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
@@ -45,7 +46,7 @@
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle soft atmospheric studio shading top & bottom
+    // Soft architectural studio shading top & bottom
     const aoVert = ctx.createLinearGradient(0, 0, 0, H);
     aoVert.addColorStop(0.0, "rgba(10, 8, 8, 0.36)");
     aoVert.addColorStop(0.24, "rgba(10, 8, 8, 0.0)");
@@ -54,9 +55,22 @@
     ctx.fillStyle = aoVert;
     ctx.fillRect(0, 0, W, H);
 
-    // Fast anti-aliased contour lines (640x320 computed once at startup -> 61% faster load!)
-    const fw = 640;
-    const fh = 320;
+    // Compute scalar field once on a high-res 1536x768 grid, then normalize line
+    // thickness by true local gradient magnitude -> silky continuous lines with zero Moiré!
+    const fw = 1536;
+    const fh = 768;
+    const field = new Float32Array(fw * fh);
+    const invW = 6.2 / fw;
+    const invH = 3.0 / fh;
+
+    for (let y = 0; y < fh; y++) {
+      const ny = y * invH;
+      const row = y * fw;
+      for (let x = 0; x < fw; x++) {
+        field[row + x] = topoField(x * invW, ny);
+      }
+    }
+
     const colOff = document.createElement("canvas");
     colOff.width = fw;
     colOff.height = fh;
@@ -73,34 +87,48 @@
 
     const bands = 11.5;
     for (let y = 0; y < fh; y++) {
-      const ny = (y / fh) * 3.0;
+      const yUp = y > 0 ? y - 1 : 0;
+      const yDn = y < fh - 1 ? y + 1 : fh - 1;
+      const row = y * fw;
+      const rowUp = yUp * fw;
+      const rowDn = yDn * fw;
+
       for (let x = 0; x < fw; x++) {
-        const u = x / fw;
-        const nx = u * 6.2;
-        const val = topoField(nx, ny);
+        const xL = x > 0 ? x - 1 : 0;
+        const xR = x < fw - 1 ? x + 1 : fw - 1;
+        const val = field[row + x];
         const scaled = val * bands;
         const frac = Math.abs(scaled - Math.round(scaled));
-        const idx = (y * fw + x) * 4;
 
-        let bumpVal = 124;
+        // Pixel-space gradient of `scaled` keeps every contour line uniformly crisp!
+        const gx = (field[row + xR] - field[row + xL]) * 0.5 * bands;
+        const gy = (field[rowDn + x] - field[rowUp + x]) * 0.5 * bands;
+        const grad = Math.max(0.018, Math.hypot(gx, gy));
+        const pxDist = frac / grad;
 
-        if (frac < 0.19) {
-          const lineStrength = Math.max(0, 1 - frac / 0.19);
-          const smooth = lineStrength * lineStrength * (3 - 2 * lineStrength);
-          const bandIdx = Math.abs(Math.round(scaled));
-          const isMajor = bandIdx % 4 === 0;
+        const bandIdx = Math.abs(Math.round(scaled));
+        const isMajor = bandIdx % 4 === 0;
+        const halfWidth = isMajor ? 1.55 : 0.95;
 
-          const r = Math.round((isMajor ? 222 : 182) * (1 - u) + (isMajor ? 56 : 44) * u);
-          const g = Math.round((isMajor ? 128 : 108) * (1 - u) + (isMajor ? 194 : 156) * u);
-          const b = Math.round((isMajor ? 88 : 78) * (1 - u) + (isMajor ? 202 : 166) * u);
-          const alpha = Math.round(smooth * (isMajor ? 128 : 74));
+        const idx = (row + x) * 4;
+        let bumpVal = 126;
+
+        if (pxDist < halfWidth) {
+          const t = 1 - pxDist / halfWidth;
+          const smooth = t * t * (3 - 2 * t);
+          const u = x / fw;
+
+          const r = Math.round((isMajor ? 226 : 186) * (1 - u) + (isMajor ? 60 : 46) * u);
+          const g = Math.round((isMajor ? 132 : 112) * (1 - u) + (isMajor ? 198 : 160) * u);
+          const b = Math.round((isMajor ? 92 : 80) * (1 - u) + (isMajor ? 206 : 170) * u);
+          const alpha = Math.round(smooth * (isMajor ? 138 : 78));
 
           cd[idx] = r;
           cd[idx + 1] = g;
           cd[idx + 2] = b;
           cd[idx + 3] = alpha;
 
-          bumpVal = Math.max(28, bumpVal - Math.round(smooth * (isMajor ? 68 : 36)));
+          bumpVal = Math.max(32, bumpVal - Math.round(smooth * (isMajor ? 64 : 34)));
         }
 
         bd[idx] = bumpVal;
@@ -112,16 +140,20 @@
 
     cctx.putImageData(colImg, 0, 0);
     bctx.putImageData(bumpImg, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(colOff, 0, 0, W, H);
 
     const colorTex = new THREE.CanvasTexture(c);
     colorTex.encoding = THREE.sRGBEncoding;
+    colorTex.anisotropy = 4;
 
     const bumpTex = new THREE.CanvasTexture(bumpOff);
+    bumpTex.anisotropy = 4;
     return { colorTex, bumpTex };
   }
 
-  // Deep smoked walnut plank floor (fast 512x512 repeating tile!)
+  // Deep smoked walnut plank floor (crisp 512x512 repeating tile)
   function makeOakFloorTextures() {
     const W = 512;
     const H = 512;
@@ -175,6 +207,7 @@
     colorTex.wrapS = THREE.RepeatWrapping;
     colorTex.wrapT = THREE.RepeatWrapping;
     colorTex.repeat.set(6.5, 4.5);
+    colorTex.anisotropy = 4;
 
     const bumpTex = new THREE.CanvasTexture(b);
     bumpTex.wrapS = THREE.RepeatWrapping;
@@ -184,43 +217,131 @@
     return { colorTex, bumpTex };
   }
 
+  // Soft warm amber-ivory gradient texture for the Craftsman porch lantern glass
+  function makeLanternGlassTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(64, 62, 10, 64, 64, 72);
+    g.addColorStop(0.0, "#fffbe8");
+    g.addColorStop(0.45, "#ffd98c");
+    g.addColorStop(0.82, "#d48d3b");
+    g.addColorStop(1.0, "#8f5420");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // Handcrafted Craftsman Antique-Brass & Warm Amber-Glass Porch Wall Lantern
+  // Built strictly from closed solid primitives (zero overlapping or inverted shells!)
   function buildDoorWallSconce() {
     const g = new THREE.Group();
-    const brass = new THREE.MeshStandardMaterial({ color: col(0xc89a45), roughness: 0.26, metalness: 0.9 });
-    const glass = new THREE.MeshStandardMaterial({
-      color: col(0xffe7b2),
-      emissive: col(0xffbf58),
-      emissiveIntensity: 1.5,
+
+    const agedBrass = new THREE.MeshStandardMaterial({
+      color: col(0xc89a44),
+      roughness: 0.28,
+      metalness: 0.88,
+    });
+    const darkBronze = new THREE.MeshStandardMaterial({
+      color: col(0x362619),
+      roughness: 0.44,
+      metalness: 0.72,
+    });
+    const lanternTex = makeLanternGlassTexture();
+    const glassMat = new THREE.MeshStandardMaterial({
+      map: lanternTex,
+      emissiveMap: lanternTex,
+      emissive: col(0xffc25c),
+      emissiveIntensity: 1.35,
       roughness: 0.22,
+      metalness: 0.04,
     });
 
-    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.04, 16), brass);
-    mount.rotation.x = Math.PI / 2;
-    mount.position.z = 0.02;
-    g.add(mount);
+    // 1. Wall mounting backplate (sits cleanly flush at z = 0..0.04)
+    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.032), darkBronze);
+    backPlate.position.set(0, 0.04, 0.016);
+    g.add(backPlate);
 
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.22, 10), brass);
-    arm.rotation.x = Math.PI / 2;
-    arm.position.set(0, 0, 0.13);
-    g.add(arm);
+    const backTrim = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.28, 0.016), agedBrass);
+    backTrim.position.set(0, 0.04, 0.036);
+    g.add(backTrim);
 
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.11, 20), brass);
-    cap.position.set(0, 0.06, 0.25);
-    g.add(cap);
+    // Horizontal bracket arm + subtle lower support strut extending to z = 0.24
+    const topArm = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.032, 0.22), darkBronze);
+    topArm.position.set(0, 0.14, 0.13);
+    g.add(topArm);
 
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), glass);
-    globe.position.set(0, -0.04, 0.25);
-    g.add(globe);
+    const lowStrut = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.18), agedBrass);
+    lowStrut.position.set(0, 0.04, 0.11);
+    lowStrut.rotation.x = -0.52;
+    g.add(lowStrut);
 
-    const lampLight = new THREE.PointLight(col(0xffcc70), 1.45, 9.5, 1.6);
-    lampLight.position.set(0, -0.18, 0.42);
+    // 2. Centered Craftsman Lantern Body at z = 0.24 (clean solid closed geometry!)
+    const lantern = new THREE.Group();
+    lantern.position.set(0, 0.02, 0.24);
+    g.add(lantern);
+
+    // Top antique-brass finial ball + stepped chimney vent + tapered bronze roof hood
+    const topFinial = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), agedBrass);
+    topFinial.position.y = 0.275;
+    lantern.add(topFinial);
+
+    const ventCap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.058, 0.05, 8), agedBrass);
+    ventCap.position.y = 0.232;
+    lantern.add(ventCap);
+
+    const roofHood = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.205, 0.095, 8), darkBronze);
+    roofHood.position.y = 0.162;
+    roofHood.rotation.y = Math.PI / 8;
+    lantern.add(roofHood);
+
+    const roofEaves = new THREE.Mesh(new THREE.CylinderGeometry(0.218, 0.224, 0.022, 8), agedBrass);
+    roofEaves.position.y = 0.108;
+    roofEaves.rotation.y = Math.PI / 8;
+    lantern.add(roofEaves);
+
+    // Warm frosted amber glass lantern chamber (sits cleanly inside corner pillars!)
+    const glassCore = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.096, 0.205, 8), glassMat);
+    glassCore.position.y = -0.004;
+    glassCore.rotation.y = Math.PI / 8;
+    lantern.add(glassCore);
+
+    // 4 crisp solid dark-bronze corner mullions outside the glass (r = 0.132, zero clipping!)
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.22, 8), darkBronze);
+      bar.position.set(Math.cos(a) * 0.128, -0.004, Math.sin(a) * 0.128);
+      bar.rotation.z = Math.cos(a) * 0.095;
+      bar.rotation.x = -Math.sin(a) * 0.095;
+      lantern.add(bar);
+    }
+
+    // Bottom antique-brass rim, tapered bronze base cup & lower finial drop
+    const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(0.126, 0.118, 0.022, 8), agedBrass);
+    baseRim.position.y = -0.114;
+    baseRim.rotation.y = Math.PI / 8;
+    lantern.add(baseRim);
+
+    const baseCup = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.048, 0.048, 8), darkBronze);
+    baseCup.position.y = -0.146;
+    baseCup.rotation.y = Math.PI / 8;
+    lantern.add(baseCup);
+
+    const botFinial = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), agedBrass);
+    botFinial.position.y = -0.182;
+    lantern.add(botFinial);
+
+    const lampLight = new THREE.PointLight(col(0xffcc72), 1.55, 10.0, 1.55);
+    lampLight.position.set(0, -0.04, 0.42);
     g.add(lampLight);
 
-    return g;
+    return { group: g, lampLight, globeMat: glassMat };
   }
 
   function createHouseFoyerShell(opts = {}) {
-    // Generous seamless room dimensions so ZERO void edge is ever visible on any screen!
     const wallWidth = opts.wallWidth ?? 28.0;
     const wallHeight = opts.wallHeight ?? 14.0;
     const doorWidth = opts.doorWidth ?? 1.86;
@@ -233,7 +354,7 @@
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex.colorTex,
       bumpMap: wallTex.bumpTex,
-      bumpScale: 0.03,
+      bumpScale: 0.028,
       roughness: 0.85,
       metalness: 0.04,
     });
@@ -260,8 +381,25 @@
     });
 
     const sconce = buildDoorWallSconce();
-    sconce.position.set(0, doorHeight + 0.68, 0);
-    group.add(sconce);
+    sconce.group.position.set(0, doorHeight + 0.64, 0);
+    group.add(sconce.group);
+
+    let lampFlicker = 0;
+    function triggerLampFlicker() {
+      lampFlicker = 1.0;
+    }
+    function update(dt) {
+      if (lampFlicker > 0.005) {
+        lampFlicker *= Math.exp(-3.2 * dt);
+        const wave = Math.sin(lampFlicker * Math.PI * 5.0) * 0.45 * lampFlicker;
+        sconce.lampLight.intensity = 1.55 + wave * 1.15;
+        sconce.globeMat.emissiveIntensity = 1.35 + wave * 1.1;
+      } else if (lampFlicker > 0) {
+        lampFlicker = 0;
+        sconce.lampLight.intensity = 1.55;
+        sconce.globeMat.emissiveIntensity = 1.35;
+      }
+    }
 
     // Oversized smoked honey-walnut hardwood floor extending far past bottom/left/right
     const floorTex = makeOakFloorTextures();
@@ -279,7 +417,7 @@
     floor.userData.isFloor = true;
     group.add(floor);
 
-    return { group, floor, wallMesh };
+    return { group, floor, wallMesh, triggerLampFlicker, update };
   }
 
   global.PortfolioComponents = global.PortfolioComponents || {};

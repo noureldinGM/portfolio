@@ -291,6 +291,37 @@
       });
     }
 
+    // Instant settled reveal for prefers-reduced-motion users!
+    function snapToSettled() {
+      running = true;
+      elapsed = 5.0;
+      firstLandFired = true;
+      seatedWeight = 1.0;
+      drag.active = false;
+      drag.idx = -1;
+      letterBodies.forEach((b, i) => {
+        b.y = b.targetY;
+        b.vy = 0;
+        b.sx = i === SEAT_IDX ? 1.14 : (i === SEAT_IDX - 1 || i === SEAT_IDX + 1 ? 1.03 : 1.0);
+        b.sy = i === SEAT_IDX ? 0.76 : (i === SEAT_IDX - 1 || i === SEAT_IDX + 1 ? 0.94 : 1.0);
+        b.vsx = 0; b.vsy = 0;
+        b.offX = 0; b.vox = 0;
+        b.offY = i === SEAT_IDX ? -0.035 : 0; b.voy = 0;
+        b.tiltZ = i === SEAT_IDX - 1 ? -0.045 : (i === SEAT_IDX + 1 ? 0.05 : 0);
+        b.vtz = 0;
+        b.rotZ = 0;
+        b.rotX = 0;
+        b.active = true;
+        b.bounced = true;
+        b.settled = true;
+        b.holder.visible = true;
+        const sz = 1.0 + (1.0 - b.sy) * 0.18;
+        b.holder.position.set(b.targetX + b.offX, b.y + b.offY, 0);
+        b.holder.rotation.set(0, 0, b.tiltZ);
+        b.deformGroup.scale.set(b.sx * scale, b.sy * scale, sz * scale);
+      });
+    }
+
     function hide() {
       running = false;
       seatedWeight = 0;
@@ -539,6 +570,7 @@
       hitMeshes,
       SEAT_IDX,
       triggerDrop,
+      snapToSettled,
       setSeatedWeight,
       nudgeTopRow,
       setHoveredLetter,

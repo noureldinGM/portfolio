@@ -1,47 +1,119 @@
 /* ============================================================================
- * NOUR MOHAMED — OPTIMIZED 3D HOUSE + DOORWAY PEEK -> SIMULTANEOUS JUMP, BLUR
- * & 3D COMING SOON CATCH WITH PHYSICS-DRIVEN LITTLE NOUR
- * Performance-engineered for locked 60 FPS:
- *   - Smart DPR cap (<= 1.25) & 1024/512 PCFShadowMap
- *   - Single-renderer execution: pauses House WebGL loop once CSS blur settles
- *   - Throttled O(1) invisible hit-proxy raycasting
- *   - Static front-facing architectural room camera (zero dizzy void edges!)
+ * NOUR MOHAMED — 3D HOUSE FOYER + DOORWAY PEEK -> SOFT-BODY 3D COMING SOON
+ * Production-hardened for desktop, tablet & phone:
+ *   - WebGL context probe + graceful fallback card if WebGL fails
+ *   - 3D KNOCK KNOCK sign & doormat + 4s subtle idle nudge (stops on first click)
+ *   - Linked Zij & Smart Checkpoints wall murals with hover illumination
+ *   - Clamped horizontal swipe-to-pan on phone/tablet with swipe-vs-tap guard
+ *   - Crisp adaptive DPR (up to 2.0 phones / 1.5 desktop) with auto FPS scaling
+ *   - Pre-blurred static foyer snapshot with verified Safari/iOS blur fallback
+ *   - prefers-reduced-motion instant reveal + keyboard-focusable front door
  * ============================================================================ */
 (function (global) {
   "use strict";
 
   const col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 
+  function showWebGLFallback() {
+    const fb = document.getElementById("webgl-fallback");
+    if (fb) fb.hidden = false;
+  }
+
+  function hasWebGLSupport() {
+    try {
+      const test = document.createElement("canvas");
+      return Boolean(
+        global.WebGLRenderingContext &&
+          (test.getContext("webgl2") || test.getContext("webgl") || test.getContext("experimental-webgl"))
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Airtight runtime probe for 2D canvas `ctx.filter = "blur(...)"` (iOS Safari fallback check!)
+  function detectCanvasFilterSupport() {
+    try {
+      const probe = document.createElement("canvas");
+      probe.width = 9;
+      probe.height = 9;
+      const pctx = probe.getContext("2d");
+      if (!pctx || typeof pctx.filter !== "string") return false;
+      pctx.clearRect(0, 0, 9, 9);
+      pctx.filter = "blur(2px)";
+      pctx.fillStyle = "#ffffff";
+      pctx.fillRect(4, 4, 1, 1);
+      const sample = pctx.getImageData(2, 4, 1, 1).data;
+      return sample[3] > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function initPortfolioHouse() {
     const houseEl = document.getElementById("house-stage");
     const blurCanvas = document.getElementById("blur-backdrop");
     const blurCtx = blurCanvas ? blurCanvas.getContext("2d") : null;
     const revealEl = document.getElementById("reveal-stage");
-    if (!houseEl || !revealEl || typeof THREE === "undefined") return;
+    const doorTriggerBtn = document.getElementById("door-trigger");
+
+    if (!houseEl || !revealEl || typeof THREE === "undefined" || !hasWebGLSupport()) {
+      showWebGLFallback();
+      return;
+    }
 
     const PC = global.PortfolioComponents;
     const Audio = global.PortfolioAudio;
+    const supportsCanvasFilter = detectCanvasFilterSupport();
 
-    // Smart adaptive DPR keeps crisp MSAA edges while slashing GPU pixel fill cost!
-    const rawDpr = window.devicePixelRatio || 1;
-    const SMART_DPR = window.innerWidth >= 1280 ? Math.min(rawDpr, 1.0) : Math.min(rawDpr, 1.15);
+    // Respect prefers-reduced-motion (live reactive!)
+    const motionMQ = global.matchMedia ? global.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    let prefersReducedMotion = Boolean(motionMQ && motionMQ.matches);
+    if (motionMQ) {
+      const onMotionChange = (e) => {
+        prefersReducedMotion = Boolean(e.matches);
+      };
+      if (motionMQ.addEventListener) motionMQ.addEventListener("change", onMotionChange);
+      else if (motionMQ.addListener) motionMQ.addListener(onMotionChange);
+    }
+
+    // Adaptive DPR: crisp 2.0 on phones, 1.5 on desktop; auto-lowers if FPS stays low!
+    function computeIdealDpr() {
+      const raw = global.devicePixelRatio || 1;
+      return global.innerWidth < 768 ? Math.min(raw, 2.0) : Math.min(raw, 1.5);
+    }
+    let currentDpr = computeIdealDpr();
+    let dprCeiling = currentDpr;
+
+    let houseRenderer;
+    let revealRenderer;
+    try {
+      houseRenderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false,
+      });
+      revealRenderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
+    } catch (_) {
+      showWebGLFallback();
+      return;
+    }
 
     // ========================================================================
-    // SCENE 1: COZY DARKENED 3D HOUSE FOYER (STATIC FRAMING — ZERO VOID!)
+    // SCENE 1: COZY DARKENED 3D HOUSE FOYER
     // ========================================================================
     const houseScene = new THREE.Scene();
     houseScene.background = col(0x231b18);
 
     const houseCam = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 60);
-    const houseRenderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: false,
-    });
-    houseRenderer.setPixelRatio(SMART_DPR);
+    houseRenderer.setPixelRatio(currentDpr);
     houseRenderer.shadowMap.enabled = true;
     houseRenderer.shadowMap.type = THREE.PCFShadowMap;
-    houseRenderer.shadowMap.autoUpdate = false; // Manual throttled shadow updates -> huge FPS boost!
+    houseRenderer.shadowMap.autoUpdate = false;
     houseRenderer.shadowMap.needsUpdate = true;
     houseRenderer.outputEncoding = THREE.sRGBEncoding;
     houseRenderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -50,7 +122,6 @@
     houseEl.appendChild(houseRenderer.domElement);
 
     houseScene.environment = global.Portfolio3D.buildStudioEnvMap(houseRenderer);
-
     houseScene.add(new THREE.HemisphereLight(col(0xf5e5cc), col(0x2c1f18), 0.48));
 
     const sunKey = new THREE.DirectionalLight(col(0xffe7c2), 1.15);
@@ -80,11 +151,11 @@
     });
     houseScene.add(shell.group);
 
-    // 2. Center Handcrafted Chestnut-Walnut Wooden Front Door (Hinged & Openable!)
+    // 2. Center Handcrafted Wooden Front Door (with KNOCK KNOCK hanging sign & doormat)
     const door = PC.createHouseDoor({ width: 1.86, height: 3.28 });
     houseScene.add(door.root);
 
-    // Little Nour inside the House Doorway (hidden when door is closed -> 0 draw cost!)
+    // Little Nour inside the House Doorway (hidden when door is closed -> 0 draw cost)
     const doorNour = PC.createNourCharacter({ scale: 0.72 });
     doorNour.root.visible = false;
     houseScene.add(doorNour.root);
@@ -102,13 +173,12 @@
     nasaAward.root.position.set(-3.45, 1.66, 0);
     houseScene.add(nasaAward.root);
 
-    // 4. Right Wall — Pure Spray-Painted Zij, Smart Checkpoints & Carkaroo Murals
-    //    (inert matte paint on the wall; set `href` later to activate any of them as a link!)
-    const sprayedZij = PC.createSprayedZijMural({ size: 1.98, href: null });
+    // 4. Right Wall — Raw Weathered Spray-Painted Murals (Zij & Smart Checkpoints linked; Carkaroo unlinked)
+    const sprayedZij = PC.createSprayedZijMural({ size: 1.98, href: "https://zij.watch/" });
     sprayedZij.root.position.set(2.52, 3.62, 0);
     houseScene.add(sprayedZij.root);
 
-    const sprayedSc = PC.createSprayedSmartCheckpointsMural({ size: 1.92, href: null });
+    const sprayedSc = PC.createSprayedSmartCheckpointsMural({ size: 1.92, href: "https://smartcheckpoints.xyz/" });
     sprayedSc.root.position.set(4.68, 3.58, 0);
     houseScene.add(sprayedSc.root);
 
@@ -137,7 +207,6 @@
       bounds: { minX: 1.85, maxX: 5.05, minZ: 1.05, maxZ: 2.65 },
       startPos: { x: 3.45, z: 1.65 },
     });
-    // Trim tiny internal PCB/wire shadow casters on Roo (keep shadows on major plates/wheels!)
     rooActor.root.traverse((obj) => {
       if (obj.isMesh && obj.castShadow) {
         obj.geometry.computeBoundingSphere();
@@ -164,7 +233,10 @@
     rooActor.root.add(rooHitProxy);
 
     const hitProxies = [
-      makeHitBox(2.15, 3.48, 0.42, 0, 1.74, 0.14, "door"),
+      // Door + hanging KNOCK KNOCK plaque
+      makeHitBox(2.15, 3.48, 0.46, 0, 1.74, 0.16, "door"),
+      // KNOCK KNOCK coir doormat (clicking/tapping the mat also opens the door!)
+      makeHitBox(1.86, 0.22, 1.05, 0, 0.11, 0.78, "door"),
       makeHitBox(1.42, 1.78, 0.22, -4.52, 3.62, 0.08, "yale"),
       makeHitBox(1.72, 1.38, 0.65, -2.48, 3.35, 0.28, "asren"),
       makeHitBox(2.48, 1.24, 0.22, -3.45, 1.66, 0.08, "nasa"),
@@ -182,12 +254,7 @@
     revealCam.position.set(0, 0.78, 10.6);
     revealCam.lookAt(0, 0.42, 0);
 
-    const revealRenderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance",
-    });
-    revealRenderer.setPixelRatio(SMART_DPR);
+    revealRenderer.setPixelRatio(currentDpr);
     revealRenderer.shadowMap.enabled = true;
     revealRenderer.shadowMap.type = THREE.PCFShadowMap;
     revealRenderer.outputEncoding = THREE.sRGBEncoding;
@@ -197,8 +264,6 @@
     revealEl.appendChild(revealRenderer.domElement);
 
     revealScene.environment = global.Portfolio3D.buildStudioEnvMap(revealRenderer);
-
-    // Crisp designer-toy studio lighting for Little Nour & 3D COMING SOON
     revealScene.add(new THREE.HemisphereLight(col(0xfff7e8), col(0x1f283d), 0.76));
 
     const toyKey = new THREE.DirectionalLight(col(0xfff5e4), 1.40);
@@ -225,7 +290,6 @@
     comingSoon.root.position.set(0, -0.35, 0);
     revealScene.add(comingSoon.root);
 
-    // Foreground Little Nour (seamlessly catches the doorway launch mid-air!)
     const stageNour = PC.createNourCharacter({ scale: 0.96 });
     stageNour.root.visible = false;
     revealScene.add(stageNour.root);
@@ -234,7 +298,6 @@
     nourHitProxy.position.y = 0.95;
     stageNour.root.add(nourHitProxy);
 
-    // Unified Reusable Portfolio Character Controller API (controls whichever rig is active!)
     let sequenceMode = "idle"; // "idle" | "door_peek" | "reveal"
     function activeChar() {
       return sequenceMode === "door_peek" ? doorNour : stageNour;
@@ -261,24 +324,21 @@
     };
 
     // ========================================================================
-    // CINEMATIC DOOR-PEEK -> SIMULTANEOUS JUMP + BLUR + 3D COMING SOON CATCH!
-    //   Phase A (0.00s - 3.65s inside crisp House):
-    //     0.00s - 2.25s: Wooden door creaks slightly ajar; STRICTLY ONLY Little
-    //                    Nour's head (glasses, curly hair, scared expression +
-    //                    sweat drop!) peeks nervously around the door edge with
-    //                    a cute startled flinch back behind the door!
-    //     2.25s - 3.25s: Courage builds (shy -> walk -> confident)! Door opens
-    //                    wider as he walks out onto the welcome mat with real
-    //                    step physics and strikes his confident Spider-Man pose!
-    //     3.25s - 3.65s: Coiled real-physics Pixar anticipation squat!
-    //   Phase B (3.65s+ simultaneous handoff to foreground 3D stage):
-    //     3.65s:         Exact screen-projected handoff from welcome mat into
-    //                    mid-air launch AT THE EXACT MOMENT the House smoothly
-    //                    blurs & 3D COMING SOON drops from the sky!
-    //     3.65s - 4.67s: Real Newtonian ballistic arc + silky 360° mid-air spin
-    //                    (staying 100% inside the top viewport border)!
-    //     4.67s+:        Weighted physics touchdown atop 3D 'M' -> glasses hop,
-    //                    3D letter spring cushion bounce -> seated sit_wait!
+    // IDLE 4-SECOND SUBTLE NUDGE (STOPS PERMANENTLY AFTER FIRST DOOR CLICK)
+    // ========================================================================
+    let hasClickedDoor = false;
+    let openedViaKeyboard = false;
+    let idleTime = 0;
+    let nextNudgeAt = 4.0;
+
+    function resetIdleTimer() {
+      if (hasClickedDoor) return;
+      idleTime = 0;
+      nextNudgeAt = 4.0;
+    }
+
+    // ========================================================================
+    // CHOREOGRAPHY & PRE-BLURRED BACKDROP (WITH SAFARI / iOS FALLBACK!)
     // ========================================================================
     let seqAge = 0;
     let revealAge = 0;
@@ -286,13 +346,11 @@
     let doorStage = "idle";
     let revealStage = "hidden";
 
-    // Doorway character physics state
     const doorPos = new THREE.Vector3(-0.32, 0.52, 0.34);
     const prevDoorPos = new THREE.Vector3(-0.32, 0.52, 0.34);
     let doorRotY = 0.08;
     let doorRotZ = -0.78;
 
-    // Foreground ballistic jump & seated hop physics state
     const seatX = -0.05;
     const seatY = comingSoon.root.position.y + comingSoon.topLedgeY - 0.02;
     const seatZ = 0.05;
@@ -307,29 +365,126 @@
     let jumpVy0 = 8.0;
     let jumpVz = 0;
 
-    // Interactive seated mini-hop physics (when clicking Little Nour!)
     let seatedHopY = 0;
     let seatedHopVy = 0;
 
-    // Project a world point from houseCam to exact screen-matched world point in revealCam!
     function projectHouseToReveal(worldPt, targetRevealZ) {
       const ndc = worldPt.clone().project(houseCam);
       const dist = revealCam.position.z - targetRevealZ;
       const halfH = Math.tan(THREE.MathUtils.degToRad(revealCam.fov * 0.5)) * dist;
       const halfW = halfH * revealCam.aspect;
-      // Reveal cam looks slightly down from y=0.78 to y=0.42; interpolate center Y at targetRevealZ
       const tCam = dist / Math.max(0.1, revealCam.position.z);
       const centerY = revealCam.position.y + (0.42 - revealCam.position.y) * tCam;
-      return new THREE.Vector3(
-        ndc.x * halfW,
-        centerY + ndc.y * halfH,
-        targetRevealZ
-      );
+      return new THREE.Vector3(ndc.x * halfW, centerY + ndc.y * halfH, targetRevealZ);
+    }
+
+    // Reusable tiny scratch canvas for Safari/iOS pyramid box-blur fallback
+    const safariScratch = document.createElement("canvas");
+    const safariScratchCtx = safariScratch.getContext("2d");
+
+    function captureBlurredBackdrop() {
+      if (!blurCanvas || !blurCtx) return;
+      const w = houseEl.clientWidth || global.innerWidth;
+      const h = houseEl.clientHeight || global.innerHeight;
+      const aspect = w / Math.max(1, h);
+      const bw = Math.min(720, Math.max(420, Math.round(w * 0.5)));
+      const bh = Math.max(240, Math.round(bw / Math.max(0.38, aspect)));
+      blurCanvas.width = bw;
+      blurCanvas.height = bh;
+
+      // Render one crisp House frame synchronously before reading the WebGL buffer
+      houseRenderer.shadowMap.needsUpdate = true;
+      houseRenderer.render(houseScene, houseCam);
+
+      if (supportsCanvasFilter) {
+        blurCanvas.classList.remove("css-blur-fallback");
+        blurCtx.save();
+        blurCtx.fillStyle = "#1d1613";
+        blurCtx.fillRect(0, 0, bw, bh);
+        blurCtx.filter = "blur(8px) brightness(0.64) saturate(1.06)";
+        blurCtx.drawImage(houseRenderer.domElement, -16, -16, bw + 32, bh + 32);
+        blurCtx.restore();
+      } else {
+        // Safari / iOS guaranteed fallback: 2-pass downscale pyramid box-blur + dark scrim + CSS filter
+        blurCanvas.classList.add("css-blur-fallback");
+        const sw = Math.max(48, Math.round(bw * 0.16));
+        const sh = Math.max(48, Math.round(bh * 0.16));
+        safariScratch.width = sw;
+        safariScratch.height = sh;
+
+        if (safariScratchCtx) {
+          safariScratchCtx.imageSmoothingEnabled = true;
+          safariScratchCtx.imageSmoothingQuality = "high";
+          safariScratchCtx.drawImage(houseRenderer.domElement, 0, 0, sw, sh);
+
+          blurCtx.save();
+          blurCtx.imageSmoothingEnabled = true;
+          blurCtx.imageSmoothingQuality = "high";
+          blurCtx.drawImage(safariScratch, -10, -10, bw + 20, bh + 20);
+          // Second softening pass for creamy Gaussian-like blur on iOS
+          safariScratchCtx.drawImage(blurCanvas, 0, 0, sw, sh);
+          blurCtx.drawImage(safariScratch, -10, -10, bw + 20, bh + 20);
+          // Warm dark scrim matching desktop brightness(0.64)
+          blurCtx.fillStyle = "rgba(16, 12, 10, 0.36)";
+          blurCtx.fillRect(0, 0, bw, bh);
+          blurCtx.restore();
+        } else {
+          blurCtx.drawImage(houseRenderer.domElement, 0, 0, bw, bh);
+          blurCtx.fillStyle = "rgba(16, 12, 10, 0.42)";
+          blurCtx.fillRect(0, 0, bw, bh);
+        }
+      }
+    }
+
+    function openReducedMotionReveal() {
+      hasClickedDoor = true;
+      activeFocus = "room";
+      panTargetX = 0;
+      panVelX = 0;
+      sequenceMode = "reveal";
+      revealAge = JUMP_DURATION + 0.5;
+      revealStage = "seated";
+
+      doorNour.root.visible = false;
+      captureBlurredBackdrop();
+      housePausedForBlur = true;
+
+      comingSoon.snapToSettled();
+      const seatSurf = comingSoon.getSeatSurface();
+      stageScale = 0.96;
+      stagePos.set(seatSurf.x, seatSurf.y - 0.05, seatZ);
+      stageRotY = Math.PI * 2;
+      stageRotZ = 0;
+      seatedHopY = 0;
+      seatedHopVy = 0;
+
+      stageNour.root.scale.setScalar(stageScale);
+      stageNour.root.position.copy(stagePos);
+      stageNour.root.rotation.set(0, stageRotY, stageRotZ);
+      stageNour.root.visible = true;
+      stageNour.setExpression("auto");
+      stageNour.setState("sit_wait", { force: true });
+
+      document.body.classList.add("is-locked-reveal");
+      revealEl.setAttribute("aria-hidden", "false");
+    }
+
+    function openDoor(fromKeyboard = false) {
+      if (sequenceMode !== "idle") return;
+      hasClickedDoor = true;
+      openedViaKeyboard = Boolean(fromKeyboard);
+      if (prefersReducedMotion) {
+        openReducedMotionReveal();
+        return;
+      }
+      startDoorPeekSequence();
     }
 
     function startDoorPeekSequence() {
       if (sequenceMode !== "idle") return;
       activeFocus = "room";
+      panTargetX = 0;
+      panVelX = 0;
       sequenceMode = "door_peek";
       seqAge = 0;
       revealAge = 0;
@@ -338,13 +493,11 @@
       revealStage = "hidden";
 
       door.triggerHandleTurn();
-      door.setOpenAngle(-0.84); // Gently cracks wooden door ajar (~48 deg outward)!
-      cameraShake = 0.35;
+      door.setOpenAngle(-0.84);
+      cameraShake = prefersReducedMotion ? 0 : 0.35;
       Audio?.playDoorCreak();
       rooActor.triggerCuriousLook();
 
-      // Keep Little Nour hidden inside the doorway until the wooden door has swung
-      // clear of z = 0.24 so he NEVER clips through the front face of the closed door!
       doorPos.set(-0.52, 0.56, 0.22);
       prevDoorPos.copy(doorPos);
       doorRotY = 0.12;
@@ -356,37 +509,11 @@
       doorNour.setState("peek_scared", { force: true });
     }
 
-    // Capture a single zero-cost pre-blurred foyer snapshot onto #blur-backdrop
-    // so the Coming Soon reveal runs with 0% House GPU cost and 0 live CSS blur!
-    function captureBlurredBackdrop() {
-      if (!blurCanvas || !blurCtx) return;
-      const w = houseEl.clientWidth || window.innerWidth;
-      const h = houseEl.clientHeight || window.innerHeight;
-      const aspect = w / Math.max(1, h);
-      const bw = Math.min(720, Math.max(480, Math.round(w * 0.5)));
-      const bh = Math.max(270, Math.round(bw / Math.max(0.4, aspect)));
-      blurCanvas.width = bw;
-      blurCanvas.height = bh;
-
-      // Render one crisp House frame synchronously right before reading the WebGL buffer
-      houseRenderer.shadowMap.needsUpdate = true;
-      houseRenderer.render(houseScene, houseCam);
-
-      blurCtx.save();
-      blurCtx.fillStyle = "#1d1613";
-      blurCtx.fillRect(0, 0, bw, bh);
-      blurCtx.filter = "blur(8px) brightness(0.64) saturate(1.06)";
-      // Draw with slight overscan so blur edges never vignette dark
-      blurCtx.drawImage(houseRenderer.domElement, -16, -16, bw + 32, bh + 32);
-      blurCtx.restore();
-    }
-
     function launchSimultaneousJumpAndBlur() {
       sequenceMode = "reveal";
       revealAge = 0;
       revealStage = "spin_jump";
 
-      // Screen-matched handoff from doorNour on the welcome mat -> stageNour mid-launch!
       const mapped = projectHouseToReveal(doorPos, 0.55);
       launchPos.copy(mapped);
       stagePos.copy(mapped);
@@ -396,14 +523,12 @@
       seatedHopY = 0;
       seatedHopVy = 0;
 
-      // Exact Newtonian ballistic launch velocity so he lands dead-on top of 3D 'M'!
       const T = JUMP_DURATION;
       jumpVx = (seatX - launchPos.x) / T;
       jumpVz = (seatZ - launchPos.z) / T;
       jumpVy0 = (seatY - launchPos.y - 0.5 * JUMP_GRAVITY * T * T) / T;
 
       doorNour.root.visible = false;
-      // Snapshot & pre-blur the foyer ONCE, then freeze House GPU rendering immediately!
       captureBlurredBackdrop();
       housePausedForBlur = true;
 
@@ -414,7 +539,6 @@
       stageNour.setExpression("auto");
       stageNour.setState("spin_jump", { force: true });
 
-      // AT THE EXACT SAME TIME: fade in blurred snapshot + drop 3D COMING SOON!
       document.body.classList.add("is-locked-reveal");
       revealEl.setAttribute("aria-hidden", "false");
       Audio?.playJumpWhoosh();
@@ -434,8 +558,13 @@
       comingSoon.hide();
       doorNour.root.visible = false;
       stageNour.root.visible = false;
-      door.setOpenAngle(0); // Gently close the wooden front door!
+      door.setOpenAngle(0);
       houseRenderer.shadowMap.needsUpdate = true;
+
+      if (openedViaKeyboard && doorTriggerBtn) {
+        openedViaKeyboard = false;
+        setTimeout(() => doorTriggerBtn.focus(), 40);
+      }
     }
 
     function updateDoorPeekChoreography(dt, elapsed) {
@@ -444,17 +573,12 @@
       prevDoorPos.copy(doorPos);
 
       if (seqAge < 2.30) {
-        // STAGE 1: DOOR SLIGHTLY AJAR -> STRICTLY HEAD-ONLY SCARED PEEK + STARTLED FLINCH!
         const flinch = seqAge > 1.25 && seqAge < 1.66;
         door.setOpenAngle(flinch ? -0.72 : -0.84);
 
-        // Only reveal Little Nour inside the doorway once the door leaf has physically
-        // swung clear past z = 0.45 (~26 deg open) -> ZERO front-of-door clipping!
         const doorClear = Math.abs(door.getOpenAngle()) > 0.46;
         doorNour.root.visible = doorClear;
 
-        // Body stays physically occluded behind the solid wooden door (z = 0.24),
-        // while ONLY his tilted head + glasses + scared face + sweat drop peek out!
         const targetX = !doorClear ? -0.52 : (flinch ? -0.44 : -0.14);
         const targetY = 0.56;
         const targetZ = 0.24;
@@ -468,10 +592,9 @@
         doorRotZ += (targetRotZ - doorRotZ) * damp;
       } else if (seqAge < 2.98) {
         doorNour.root.visible = true;
-        // STAGE 2: COURAGE BUILDS! DOOR OPENS WIDER & HE WALKS OUT ONTO THE WELCOME MAT!
         if (doorStage !== "step_out") {
           doorStage = "step_out";
-          door.setOpenAngle(-1.14); // Swings wider smoothly so he walks right out!
+          door.setOpenAngle(-1.14);
           doorNour.setState("walk", { force: true });
           Audio?.playRooBoop();
         }
@@ -482,7 +605,6 @@
         doorRotY += (0.05 - doorRotY) * damp;
         doorRotZ += (0 - doorRotZ) * damp;
       } else if (seqAge < 3.30) {
-        // STAGE 3: CONFIDENT SPIDER-MAN PJ HERO POSE ON THE WELCOME MAT!
         if (doorStage !== "confident") {
           doorStage = "confident";
           doorNour.setState("confident", { force: true });
@@ -494,7 +616,6 @@
         doorRotY += (0.02 - doorRotY) * damp;
         doorRotZ += (0 - doorRotZ) * damp;
       } else if (seqAge < 3.65) {
-        // STAGE 4: REAL-PHYSICS PIXAR ANTICIPATION SQUAT BEFORE LAUNCH!
         if (doorStage !== "anticipation") {
           doorStage = "anticipation";
           doorNour.setState("anticipation", { force: true });
@@ -504,7 +625,6 @@
         doorPos.y += (0.04 - doorPos.y) * damp;
         doorPos.z += (0.96 - doorPos.z) * damp;
       } else {
-        // STAGE 5: SIMULTANEOUS BALLISTIC LAUNCH + HOUSE BLUR + 3D COMING SOON DROP!
         launchSimultaneousJumpAndBlur();
         return;
       }
@@ -526,7 +646,6 @@
       let motion = { vx: 0, vy: 0, vz: 0, impactVy: 0 };
 
       if (revealAge < JUMP_DURATION) {
-        // REAL NEWTONIAN BALLISTIC SPIN-JUMP ARC + SEAMLESS SCALE BLOSSOM!
         const t = revealAge;
         const u = Math.min(1, t / JUMP_DURATION);
 
@@ -534,11 +653,9 @@
         stagePos.y = launchPos.y + jumpVy0 * t + 0.5 * JUMP_GRAVITY * t * t;
         stagePos.z = launchPos.z + jumpVz * t;
 
-        // Smoothly grow from doorway scale (0.74) to foreground hero scale (0.96)
         const sEase = 1 - Math.pow(1 - u, 2.2);
         stageScale = 0.74 + (0.96 - 0.74) * sEase;
 
-        // Silky-smooth full 360-degree celebratory spin in mid-air!
         const spinEase = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
         stageRotY = spinEase * Math.PI * 2;
         stageRotZ = -Math.sin(u * Math.PI) * 0.18;
@@ -547,20 +664,18 @@
         motion.vy = jumpVy0 + JUMP_GRAVITY * t;
         motion.vz = jumpVz;
       } else {
-        // WEIGHTED REAL-PHYSICS TOUCHDOWN + CONTINUOUS 'M' COMPRESSION + SEATED SIT_WAIT!
         if (revealStage !== "seated") {
           revealStage = "seated";
           const landingSpeed = Math.abs(jumpVy0 + JUMP_GRAVITY * JUMP_DURATION);
           motion.impactVy = Math.max(4.5, landingSpeed);
           stageNour.setState("sit_wait", { force: true });
-          comingSoon.setSeatedWeight(1.0); // Continuous physical weight compresses 'M'!
-          comingSoon.nudgeTopRow(1.25);    // Juicy initial touchdown squash impulse!
+          comingSoon.setSeatedWeight(1.0);
+          comingSoon.nudgeTopRow(1.25);
           Audio?.playComingSoonDrop();
         }
 
-        // Real gravity physics for interactive click / stretch-catapult mini-hops while seated!
         if (seatedHopY > 0.0005 || seatedHopVy > 0.01) {
-          comingSoon.setSeatedWeight(0.0); // Weight lifts -> 'M' springs back tall!
+          comingSoon.setSeatedWeight(0.0);
           seatedHopVy -= 18.5 * cdt;
           seatedHopY += seatedHopVy * cdt;
           motion.vy = seatedHopVy;
@@ -569,14 +684,13 @@
             seatedHopY = 0;
             seatedHopVy = 0;
             motion.impactVy = hitSpd;
-            comingSoon.setSeatedWeight(1.0); // Weight back on 'M' -> squishes down!
+            comingSoon.setSeatedWeight(1.0);
             comingSoon.nudgeTopRow(0.95);
           }
         } else {
           comingSoon.setSeatedWeight(1.0);
         }
 
-        // Ride the LIVE physical top surface of 'M' (compression, rebound & user stretching!)
         const seatSurf = comingSoon.getSeatSurface();
         const targetSeatX = seatSurf.x;
         const targetSeatY = seatSurf.y - 0.05 + seatedHopY;
@@ -598,13 +712,13 @@
     }
 
     // ========================================================================
-    // STATIC ARCHITECTURAL HOUSE CAMERA (Zero Dizzy Void Swinging!)
+    // RESPONSIVE HOUSE CAMERA + CLAMPED HORIZONTAL SWIPE-TO-PAN ON MOBILE!
     // ========================================================================
     const FOCUS_TARGETS = {
-      room: { lookX: 0, lookY: 2.15, dist: 10.6 },
-      yale: { lookX: -4.52, lookY: 3.58, dist: 3.1 },
-      asren: { lookX: -2.48, lookY: 3.35, dist: 2.95 },
-      nasa: { lookX: -3.45, lookY: 1.66, dist: 3.2 },
+      room: { lookX: 0, lookY: 2.15, dist: 10.6, minWidth: 11.4 },
+      yale: { lookX: -4.52, lookY: 3.58, dist: 3.1, minWidth: 2.05 },
+      asren: { lookX: -2.48, lookY: 3.35, dist: 2.95, minWidth: 2.25 },
+      nasa: { lookX: -3.45, lookY: 1.66, dist: 3.2, minWidth: 2.95 },
     };
 
     let activeFocus = "room";
@@ -613,20 +727,50 @@
     let curLookX = 0, curLookY = 2.15, curDist = 10.6;
     let cameraShake = 0;
 
-    function getResponsiveDist(baseDist) {
-      const w = houseEl.clientWidth || window.innerWidth;
-      const h = houseEl.clientHeight || window.innerHeight;
-      const aspect = w / Math.max(1, h);
-      if (activeFocus === "room" && aspect < 1.66) {
-        return baseDist * (1.72 / Math.max(0.68, aspect));
-      }
-      if (aspect < 1.15) {
-        return baseDist * (1.18 / Math.max(0.68, aspect));
-      }
-      return baseDist;
+    // Mobile horizontal swipe pan state (starts centered on the wooden door at 0!)
+    let panTargetX = 0;
+    let curPanX = 0;
+    let panVelX = 0;
+
+    function getViewportAspect() {
+      const w = houseEl.clientWidth || global.innerWidth;
+      const h = houseEl.clientHeight || global.innerHeight;
+      return w / Math.max(1, h);
     }
 
-    // Throttled fast raycasting using O(1) invisible hit proxies + elastic letter drag!
+    function getRoomDist() {
+      const aspect = getViewportAspect();
+      // Desktop widescreen: show full foyer wall at once; Portrait/phone: cozy close door framing + swipe pan!
+      if (aspect >= 1.35) {
+        return aspect < 1.66 ? 10.6 * (1.72 / Math.max(1.35, aspect)) : 10.6;
+      }
+      // Portrait tablet & phone: keep door + KNOCK KNOCK sign huge & crisp!
+      return aspect < 0.62 ? 12.6 : 12.0;
+    }
+
+    function getResponsiveDist(focusKey, target) {
+      if (focusKey === "room") return getRoomDist();
+      const aspect = getViewportAspect();
+      const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(houseCam.fov * 0.5));
+      const neededForWidth = (target.minWidth * 0.5) / Math.max(0.05, tanHalfFov * aspect);
+      return Math.max(target.dist, neededForWidth);
+    }
+
+    // Strict wall-edge-safe horizontal pan limit so room walls NEVER reveal void!
+    function getMaxPanX() {
+      const aspect = getViewportAspect();
+      const dist = getRoomDist();
+      const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(houseCam.fov * 0.5));
+      const visHalfW = tanHalfFov * dist * aspect;
+      const contentHalfReach = 6.25; // Comfortably reaches Yale (-5.35) and Smart Checkpoints (+5.75)
+      const wallSafeHalf = Math.max(0, 13.4 - visHalfW); // Wall spans [-14, +14]
+      const rawMax = Math.min(Math.max(0, contentHalfReach - visHalfW), wallSafeHalf);
+      return rawMax < 0.45 ? 0 : rawMax;
+    }
+
+    // ========================================================================
+    // POINTER INTERACTIONS: STRICT SWIPE-VS-TAP SEPARATION + LETTER STRETCHING
+    // ========================================================================
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     const letterDragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -635,7 +779,18 @@
     const revealDom = revealRenderer.domElement;
     let lastHoverCheck = 0;
     let suppressNextRevealClick = false;
-    let activeDragPointerId = null;
+    let suppressNextHouseClick = false;
+
+    const SWIPE_THRESHOLD_PX = 10;
+    const swipe = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastTime: 0,
+      isSwipe: false,
+    };
 
     function pointerToRevealPlane(clientX, clientY) {
       const rect = revealDom.getBoundingClientRect();
@@ -645,6 +800,20 @@
       return raycaster.ray.intersectPlane(letterDragPlane, dragIntersectPt) ? dragIntersectPt : null;
     }
 
+    // Swipe-to-pan pointerdown on House canvas
+    houseDom.addEventListener("pointerdown", (e) => {
+      resetIdleTimer();
+      if (sequenceMode !== "idle") return;
+      swipe.active = true;
+      swipe.pointerId = e.pointerId;
+      swipe.startX = e.clientX;
+      swipe.startY = e.clientY;
+      swipe.lastX = e.clientX;
+      swipe.lastTime = performance.now();
+      swipe.isSwipe = false;
+      panVelX = 0;
+    });
+
     revealDom.addEventListener("pointerdown", (e) => {
       if (sequenceMode !== "reveal") return;
       const rect = revealDom.getBoundingClientRect();
@@ -652,24 +821,20 @@
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, revealCam);
 
-      // Prioritize clicking Little Nour directly when clicking his body
       if (raycaster.intersectObject(nourHitProxy, false).length) {
         return;
       }
 
-      // Grab ANY 3D letter in "COMING SOON" to stretch it elastically!
       const letterHits = raycaster.intersectObjects(comingSoon.hitMeshes, false);
       if (letterHits.length) {
         const idx = letterHits[0].object.userData.letterIdx;
         const pt = pointerToRevealPlane(e.clientX, e.clientY);
         if (pt && comingSoon.startDrag(idx, pt.x, pt.y)) {
-          activeDragPointerId = e.pointerId;
           suppressNextRevealClick = true;
           revealDom.style.cursor = "grabbing";
           try {
             revealDom.setPointerCapture(e.pointerId);
           } catch (_) {}
-          // Little Nour notices you pulling a letter (surprised if it's his 'M' seat!)
           stageNour.setExpression(idx === comingSoon.SEAT_IDX ? "surprised" : "curious");
         }
       }
@@ -678,37 +843,86 @@
     function finishLetterDrag() {
       if (!comingSoon.isDragging()) return;
       const res = comingSoon.endDrag();
-      activeDragPointerId = null;
       revealDom.style.cursor = "grab";
       stageNour.setExpression("auto");
 
       if (res) {
         const power = Math.max(0.45, Math.min(1.6, res.stretchMag));
         Audio?.playElasticBoing(power);
-        // Pulling & snapping the 'M' Little Nour sits on catapults him in an excited hop!
         if (res.wasSeatLetter && res.stretchMag > 0.30 && revealStage === "seated") {
           seatedHopVy = Math.min(6.0, 2.8 + res.stretchMag * 2.1);
           stageNour.setState("celebrate", { force: true, returnTo: "sit_wait" });
         }
       }
-      // Keep suppress flag active through the synthetic click event fired right after pointerup
       setTimeout(() => {
         suppressNextRevealClick = false;
       }, 60);
     }
 
-    window.addEventListener("pointerup", finishLetterDrag);
-    window.addEventListener("pointercancel", finishLetterDrag);
+    function finishHouseSwipe(e) {
+      if (!swipe.active) return;
+      if (e && swipe.pointerId !== null && e.pointerId !== swipe.pointerId) return;
+      const wasSwipe = swipe.isSwipe;
+      swipe.active = false;
+      swipe.pointerId = null;
+      swipe.isSwipe = false;
 
-    window.addEventListener("pointermove", (e) => {
-      pointerNX = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      pointerNY = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      if (wasSwipe) {
+        // Strictly block any synthetic click after a swipe so swiping NEVER opens door/awards/car!
+        suppressNextHouseClick = true;
+        houseDom.style.cursor = "default";
+        setTimeout(() => {
+          suppressNextHouseClick = false;
+        }, 160);
+      }
+    }
+
+    global.addEventListener("pointerup", (e) => {
+      finishLetterDrag();
+      finishHouseSwipe(e);
+    });
+    global.addEventListener("pointercancel", (e) => {
+      finishLetterDrag();
+      finishHouseSwipe(e);
+    });
+
+    global.addEventListener("pointermove", (e) => {
+      pointerNX = (e.clientX / Math.max(1, global.innerWidth)) * 2 - 1;
+      pointerNY = (e.clientY / Math.max(1, global.innerHeight)) * 2 - 1;
 
       if (sequenceMode !== "idle") {
         global.NourCharacter.lookAtNDC(pointerNX, pointerNY);
       }
 
-      // Live 60fps elastic letter stretch tracking while dragging!
+      // 1. Live horizontal swipe panning on narrow viewports (clamped to wall!)
+      if (swipe.active && e.pointerId === swipe.pointerId && sequenceMode === "idle") {
+        const totalDist = Math.hypot(e.clientX - swipe.startX, e.clientY - swipe.startY);
+        if (!swipe.isSwipe && totalDist >= SWIPE_THRESHOLD_PX) {
+          swipe.isSwipe = true;
+        }
+        if (swipe.isSwipe) {
+          const maxPan = getMaxPanX();
+          if (maxPan > 0 && activeFocus === "room") {
+            const nowT = performance.now();
+            const dtMs = Math.max(8, nowT - swipe.lastTime);
+            const dxPx = e.clientX - swipe.lastX;
+            const w = houseEl.clientWidth || global.innerWidth;
+            const aspect = getViewportAspect();
+            const visW = 2 * Math.tan(THREE.MathUtils.degToRad(houseCam.fov * 0.5)) * getRoomDist() * aspect;
+            const worldDx = -(dxPx / Math.max(1, w)) * visW * 1.15;
+
+            panTargetX = Math.max(-maxPan, Math.min(maxPan, panTargetX + worldDx));
+            const instVel = (worldDx / dtMs) * 1000;
+            panVelX = panVelX * 0.55 + Math.max(-14, Math.min(14, instVel)) * 0.45;
+            houseDom.style.cursor = "grabbing";
+          }
+          swipe.lastX = e.clientX;
+          swipe.lastTime = performance.now();
+          return;
+        }
+      }
+
+      // 2. Live 60fps elastic letter stretch tracking while dragging!
       if (sequenceMode === "reveal" && comingSoon.isDragging()) {
         const pt = pointerToRevealPlane(e.clientX, e.clientY);
         if (pt) comingSoon.dragTo(pt.x, pt.y);
@@ -749,7 +963,6 @@
       const hits = raycaster.intersectObjects(hitProxies, false);
       const comp = hits.length ? hits[0].object.userData.comp : null;
 
-      // Sprayed wall paint stays completely inert unless a future link href is assigned!
       const isClickableWallPaint =
         (comp === "zij" && sprayedZij.hasLink()) ||
         (comp === "sc" && sprayedSc.hasLink()) ||
@@ -763,12 +976,19 @@
       yaleAward.setHovered(interactiveComp === "yale");
       asrenAward.setHovered(interactiveComp === "asren");
       nasaAward.setHovered(interactiveComp === "nasa");
+      sprayedZij.setHovered(interactiveComp === "zij");
+      sprayedSc.setHovered(interactiveComp === "sc");
       rooActor.setHovered(interactiveComp === "roo");
       houseDom.style.cursor = interactiveComp ? "pointer" : "default";
     });
 
     houseDom.addEventListener("click", (e) => {
+      if (suppressNextHouseClick) {
+        suppressNextHouseClick = false;
+        return;
+      }
       if (sequenceMode === "reveal") return;
+      resetIdleTimer();
 
       const rect = houseDom.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -780,7 +1000,7 @@
         const comp = hits[0].object.userData.comp;
 
         if (comp === "door") {
-          if (sequenceMode === "idle") startDoorPeekSequence();
+          if (sequenceMode === "idle") openDoor(false);
           return;
         }
         if (sequenceMode === "door_peek") {
@@ -799,7 +1019,6 @@
             sprayedZij.openLink();
             return;
           }
-          // Inert wall paint right now — fall through like clicking bare wall
         } else if (comp === "sc") {
           if (sprayedSc.hasLink()) {
             sprayedSc.openLink();
@@ -854,13 +1073,12 @@
         Audio?.playRooBoop();
         stageNour.setState("celebrate", { force: true, returnTo: revealStage === "seated" ? "sit_wait" : "happy" });
         if (revealStage === "seated") {
-          seatedHopVy = 4.55; // Real gravity mini-hop lifts weight off 'M'!
+          seatedHopVy = 4.55;
           comingSoon.setSeatedWeight(0.0);
         }
         return;
       }
 
-      // Clicking a letter directly without dragging gives it a playful squish-boing (does not close!)
       const letterHits = raycaster.intersectObjects(comingSoon.hitMeshes, false);
       if (letterHits.length) {
         Audio?.playElasticBoing(0.65);
@@ -871,7 +1089,17 @@
       dismissAll();
     });
 
-    window.addEventListener("keydown", (e) => {
+    // Keyboard-accessible door activation (Tab to #door-trigger, Enter or Space to open!)
+    if (doorTriggerBtn) {
+      doorTriggerBtn.addEventListener("click", () => {
+        if (sequenceMode === "idle") {
+          openDoor(true);
+        }
+      });
+    }
+
+    global.addEventListener("keydown", (e) => {
+      resetIdleTimer();
       if (e.key === "Escape") {
         if (sequenceMode !== "idle") dismissAll();
         else activeFocus = "room";
@@ -879,12 +1107,27 @@
     });
 
     // ========================================================================
-    // RESIZE & PERFORMANCE-OPTIMIZED RENDER LOOP (NEVER TWO ACTIVE HEAVY SCENES!)
+    // RESIZE, ADAPTIVE DPR & RENDER LOOP
     // ========================================================================
+    function applyDpr(nextDpr) {
+      currentDpr = nextDpr;
+      houseRenderer.setPixelRatio(currentDpr);
+      revealRenderer.setPixelRatio(currentDpr);
+      const w = houseEl.clientWidth || global.innerWidth;
+      const h = houseEl.clientHeight || global.innerHeight;
+      houseRenderer.setSize(w, h, false);
+      revealRenderer.setSize(w, h, false);
+    }
+
     function resize() {
-      const w = houseEl.clientWidth || window.innerWidth;
-      const h = houseEl.clientHeight || window.innerHeight;
+      const w = houseEl.clientWidth || global.innerWidth;
+      const h = houseEl.clientHeight || global.innerHeight;
       const aspect = w / Math.max(1, h);
+
+      dprCeiling = computeIdealDpr();
+      if (currentDpr > dprCeiling) currentDpr = dprCeiling;
+      houseRenderer.setPixelRatio(currentDpr);
+      revealRenderer.setPixelRatio(currentDpr);
 
       houseCam.aspect = aspect;
       houseCam.updateProjectionMatrix();
@@ -894,9 +1137,17 @@
       revealCam.updateProjectionMatrix();
       revealRenderer.setSize(w, h, false);
 
-      const revDist = aspect < 1.35 ? 10.6 * (1.38 / Math.max(0.68, aspect)) : 10.6;
+      // Fit full 3D "COMING SOON" cleanly at 1440x900, 768x1024 AND 375x812!
+      const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(revealCam.fov * 0.5));
+      const revDistForWidth = 3.85 / Math.max(0.05, tanHalfFov * Math.max(0.40, aspect));
+      const revDist = Math.max(10.6, revDistForWidth);
       revealCam.position.set(0, 0.78, revDist);
       revealCam.lookAt(0, 0.42, 0);
+
+      // Re-clamp horizontal pan on viewport resize
+      const maxPan = getMaxPanX();
+      panTargetX = Math.max(-maxPan, Math.min(maxPan, panTargetX));
+      curPanX = Math.max(-maxPan, Math.min(maxPan, curPanX));
 
       houseRenderer.shadowMap.needsUpdate = true;
       if (sequenceMode === "reveal") {
@@ -904,12 +1155,17 @@
       }
     }
 
-    window.addEventListener("resize", resize);
+    global.addEventListener("resize", resize);
     resize();
 
     let last = performance.now();
     let elapsed = 0;
     let shadowTick = 0;
+
+    // Automatic FPS monitor: lowers DPR smoothly only if sustained FPS < 34
+    let fpsFrames = 0;
+    let fpsWindow = 0;
+    let lowFpsStrikes = 0;
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -917,23 +1173,76 @@
         last = now;
         return;
       }
-      const dt = Math.min(0.04, (now - last) / 1000);
+      const rawDt = Math.max(0.001, (now - last) / 1000);
+      const dt = Math.min(0.04, rawDt);
       last = now;
       elapsed += dt;
 
+      // Rolling adaptive DPR downscaler
+      if (rawDt < 0.25) {
+        fpsFrames++;
+        fpsWindow += rawDt;
+        if (fpsWindow >= 1.5) {
+          const avgFps = fpsFrames / fpsWindow;
+          if (avgFps < 34 && currentDpr > 1.0) {
+            lowFpsStrikes++;
+            if (lowFpsStrikes >= 2) {
+              applyDpr(Math.max(1.0, +(currentDpr - 0.25).toFixed(2)));
+              lowFpsStrikes = 0;
+            }
+          } else if (avgFps >= 45) {
+            lowFpsStrikes = 0;
+          }
+          fpsFrames = 0;
+          fpsWindow = 0;
+        }
+      }
+
+      // 4-second subtle idle nudge on door handle/knocker/sign + sconce lamp flicker
+      if (!hasClickedDoor && !prefersReducedMotion && sequenceMode === "idle" && activeFocus === "room") {
+        idleTime += dt;
+        if (idleTime >= nextNudgeAt) {
+          door.triggerIdleNudge();
+          shell.triggerLampFlicker();
+          nextNudgeAt = idleTime + 5.8;
+        }
+      }
+
       // Render House Scene ONLY when visible (0% GPU cost while reveal is open!)
       if (!housePausedForBlur) {
+        shell.update(dt);
         door.update(dt, elapsed);
         yaleAward.update(dt, elapsed);
         asrenAward.update(dt, elapsed);
         nasaAward.update(dt, elapsed);
+        sprayedZij.update(dt);
+        sprayedSc.update(dt);
         rooActor.update(dt, elapsed);
 
         if (sequenceMode === "door_peek") {
           updateDoorPeekChoreography(dt, elapsed);
         }
 
-        // Only update the 512px shadow map when dynamic objects actually move!
+        // Smooth light flick inertia + clamped horizontal pan easing on narrow screens
+        const maxPan = getMaxPanX();
+        if (maxPan > 0 && activeFocus === "room" && sequenceMode === "idle") {
+          if (!swipe.active && Math.abs(panVelX) > 0.02) {
+            panTargetX += panVelX * dt;
+            panVelX *= Math.exp(-5.5 * dt);
+            if (panTargetX < -maxPan) {
+              panTargetX = -maxPan;
+              panVelX = 0;
+            } else if (panTargetX > maxPan) {
+              panTargetX = maxPan;
+              panVelX = 0;
+            }
+          }
+          curPanX += (panTargetX - curPanX) * (1 - Math.exp(-9.5 * dt));
+        } else {
+          panVelX = 0;
+          curPanX += (0 - curPanX) * (1 - Math.exp(-7.5 * dt));
+        }
+
         shadowTick++;
         const doorMoving = Math.abs(door.getOpenAngle()) > 0.01;
         const rooMoving =
@@ -946,15 +1255,16 @@
         }
 
         const target = FOCUS_TARGETS[activeFocus] || FOCUS_TARGETS.room;
-        const tDist = getResponsiveDist(target.dist);
-        const damp = 1 - Math.exp(-5.5 * dt);
+        const tDist = getResponsiveDist(activeFocus, target);
+        const tLookX = activeFocus === "room" ? curPanX : target.lookX;
+        const damp = 1 - Math.exp(-5.8 * dt);
 
-        curLookX += (target.lookX - curLookX) * damp;
+        curLookX += (tLookX - curLookX) * damp;
         curLookY += (target.lookY - curLookY) * damp;
         curDist += (tDist - curDist) * damp;
 
         let shakeX = 0, shakeY = 0;
-        if (cameraShake > 0.005) {
+        if (cameraShake > 0.005 && !prefersReducedMotion) {
           cameraShake *= Math.exp(-7 * dt);
           shakeX = Math.sin(elapsed * 58) * 0.04 * cameraShake;
           shakeY = Math.cos(elapsed * 52) * 0.02 * cameraShake;
